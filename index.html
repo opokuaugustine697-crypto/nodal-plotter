@@ -292,7 +292,7 @@ table.grid .act { width: 40px; text-align: center; border-right: 0; }
 .hv-r b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; margin-right: 8px; }
 #legend { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 2px 0; }
-.lg { border: 1px solid transparent; background: transparent; border-radius: 999px; min-height: 34px; padding: 4px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-align: left; }
+.lg { border: 1px solid transparent; background: transparent; border-radius: 999px; min-height: 40px; padding: 4px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-align: left; }
 .lg:hover { border-color: var(--line); }
 .lg.off { opacity: .45; text-decoration: line-through; }
 .lg .sw { width: 20px; height: 0; border-top: 2.5px solid currentColor; border-radius: 2px; margin: 0; background: none; }
@@ -1290,7 +1290,7 @@ var META = (function () {
       book: '1,268 stb/d at 1,688 psia (book holds gas at 1 MMscf/d; here GLR = 789)' },
     { id: 'ex64', chk: { op: 1, v: 2200 }, label: 'Ex. 6.4: Generalized Vogel + Hagedorn–Brown', mode: 'oil', m: 'genvogel', src: 'J', ipr: { pr: 5000, pb: 4000, J: 1.5 }, tm: ['hb'],
       tpr: o(oilW, { phf: 450, thf: 80, tbh: 180, d: 1.995, L: 9850, ang: 0, wc: 10, glr: 500, api: 45, gw: 1.05, gg: 0.7, muo: 2, sigma: 30, bw: 1, solgas: 'free' }),
-      book: 'about 2,200 stb/d at 3,500 psia (read from Fig. 6.2)' },
+      book: 'about 2,200 stb/d at 3,500 psia, read from Fig. 6.2. Hagedorn–Brown here gives 2,365 (all gas free, as in the book spreadsheet) or 2,023 (solution gas subtracted), which bracket it.' },
     { id: 'ex61', chk: { op: 1, v: 1478 }, label: 'Ex. 6.1: Gas back-pressure + Average T&z', mode: 'gas', m: 'gas_bp', src: 'cn', ipr: { pr: 2000, C: 0.01, n: 0.8 }, tm: ['avgtz', 'cs'], tpr: o(gasW, {}), book: '1,478 Mscf/d at 1,059 psia' },
     { id: 'ex32', chk: { k: 'qmax', v: 618 }, label: "Ex. 3.2: Vogel from reservoir data", mode: 'oil', m: 'vogel', src: 'res', ipr: o(resv, { pr: 5651, pb: 5651 }), tm: [], tpr: o(oilW, {}), book: 'J* = 0.1968, qmax = 618 stb/d; 413 stb/d at 3,000 psia' },
     { id: 'ex33', chk: { k: 'qmax', v: 850 }, label: 'Ex. 3.3: Generalized Vogel', mode: 'oil', m: 'genvogel', src: 'res', ipr: o(resv, { pr: 5651, pb: 3000 }), tm: [], tpr: o(oilW, {}), book: 'qb = 522, qv = 328, AOF = 850 stb/d' },
@@ -1846,13 +1846,22 @@ var Plot = (function () {
     for (var i = 0; i <= n; i++) { var q = qHi * (0.02 + 0.98 * i / n); pts.push({ x: q, y: tf(q) }); }
     return pts;
   }
+  // bad inputs: clear the old answer so a stale result is never shown
+  function fail(msg) {
+    var errBox = $('#err'); errBox.hidden = false; errBox.textContent = msg;
+    $('#ops').innerHTML = ''; $('#ops').appendChild(el('div', { class: 'op-none', text: 'No result yet. ' + msg }));
+    $('#mini-v').textContent = 'Check your inputs'; $('#book').hidden = true;
+    $('#legend').innerHTML = ''; $('#calcout').innerHTML = ''; $('#tbl').innerHTML = '';
+    var c = cv.getContext('2d'); c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, cv.width, cv.height);
+    last = null; geom = null;
+  }
   function compute() {
     var M = cur(), C = colors(), errBox = $('#err');
     var series = [], marks = [], ops = [], warn = validate();
     var res;
-    try { res = scenario(); } catch (e) { errBox.hidden = false; errBox.textContent = e.message || 'Check the inputs.'; return; }
+    try { res = scenario(); } catch (e) { return fail(e.message || 'Check the inputs.'); }
     var ipr = res.ipr, aof = ipr.q(0);
-    if (!(aof > 0) || !isFinite(aof)) { errBox.hidden = false; errBox.textContent = 'The IPR gives no flow at zero pressure. Check p̄ and the other inputs.'; return; }
+    if (!(aof > 0) || !isFinite(aof)) return fail('The inflow curve gives no flow. Check the reservoir pressure and the other red boxes.');
     errBox.hidden = !warn.length; errBox.textContent = warn.join(' ');
     var qHi = aof;
     if (M.tm.indexOf('manual') >= 0) res.W.pts.forEach(function (p) { if (isFinite(p.q)) qHi = Math.max(qHi, p.q); });
@@ -1996,15 +2005,17 @@ var Plot = (function () {
     function stat(k, v, u) { return el('div', { class: 'op-v' }, [el('span', { class: 'op-k', text: k }), el('b', { text: v }), el('span', { class: 'op-u', text: u })]); }
     renderBook(); if (last.useSens) $('#book').hidden = true;
     var V = view();
-    if (V === 'ipr') {
-      $('#book').hidden = true;
+    if (V === 'ipr' || (!M.tm.length && !last.useSens && V === 'both')) {
+      var exNow = META.EX.filter(function (e) { return e.id === M.ex; })[0];
+      if (!exNow || !exNow.chk || exNow.chk.op) $('#book').hidden = true;
       var inf = last.ipr.info || {}, aofK = null;
       for (var k in inf) if (/AOF|qmax|q_max/i.test(k) && !aofK) aofK = k;
       var aofV = aofK ? inf[aofK] : last.ipr.q(0);
       box.appendChild(el('div', { class: 'op-h', text: 'Inflow only: ' + META.IPR[M.m].name }));
       box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
-      box.appendChild(el('p', { class: 'op-note', text: 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' }));
-      mini.textContent = 'IPR only · AOF ' + f0(aofV) + ' ' + U;
+      box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'No tubing correlation is ticked, so there is no operating point yet. Pick one in the Outflow step.' }));
+      if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Choose a TPR correlation', onclick: function () { setTab('tpr', true); } }));
+      mini.textContent = (V === 'ipr' ? 'IPR only' : 'No TPR yet') + ' · AOF ' + f0(aofV) + ' ' + U;
       return;
     }
     if (V === 'tpr') {
@@ -2200,7 +2211,7 @@ var Plot = (function () {
   }
   $('#modal-close').addEventListener('click', function () { $('#modal').hidden = true; });
   $('#btn-png').addEventListener('click', function () { if (!last) return; pngBlob(function (b) { offer('ipr-tpr-graph.png', b, 'png'); }); });
-  $('#btn-copy').addEventListener('click', function () {
+  $('#btn-copy').addEventListener('click', function () { if (!last) return;
     var txt = tableText('\t');
     try { navigator.clipboard.writeText(txt).then(function () { toast('Table copied. Paste it into Excel or Sheets.'); }, function () { fallback('table', txt, 'csv'); }); }
     catch (e) { fallback('table', txt, 'csv'); }
@@ -2261,6 +2272,7 @@ var Plot = (function () {
     state.sens.on = false;
     setMode(ex.mode);
     setTab('ipr', true);
+    state.calc = { pwf: '', q: '' }; $('#calc-pwf').value = ''; $('#calc-q').value = ''; schedule();
     toast('Loaded ' + ex.label);
   });
 
