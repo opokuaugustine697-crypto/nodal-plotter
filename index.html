@@ -396,6 +396,7 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 #view button { font-size: 13.5px; padding-inline: 6px; }
 .sec-h h2 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; margin-right: 10px; vertical-align: 2px; }
 #exsel { margin-top: 4px; }
+.sel-eq:empty, .tip-eq:empty, .me:empty { display: none; }
 #mode[hidden] { display: none !important; }
 #sec-pi .sec-h, #sec-pts .sec-h, #sec-tpr .sec-h { flex-direction: column; align-items: flex-start; gap: 2px; }
 #ptsgrid .grid input { min-width: 0; }
@@ -1194,71 +1195,71 @@ var META = (function () {
   };
 
   var IPR = {
-    pi: { name: 'Straight-line PI', eq: 'Eq. 3.29 / 6.5', formula: 'q = J (p̄ − pwf)',
+    pi: { name: 'Straight-line PI', eq: '', formula: 'q = J (p̄ − pwf)',
       what: 'A straight line from p̄ down to zero pressure. J is constant because only liquid flows.',
       when: 'Undersaturated oil when pwf stays above the bubble point. Use it when you have J or one test point.',
       src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }] },
-    darcy_pss: { name: 'Darcy, pseudo-steady state', eq: 'Eq. 3.8', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) − ¾ + S)]',
-      what: 'Radial flow to a vertical well in a closed circular drainage area, using average reservoir pressure. Below pb the curve bends using Eq. 3.28.',
+    darcy_pss: { name: 'Darcy, pseudo-steady state', eq: '', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) − ¾ + S)]',
+      what: 'Radial flow to a vertical well in a closed circular drainage area, using average reservoir pressure. Below pb the curve bends like Vogel.',
       when: 'Most producing wells, once the pressure disturbance has reached all no-flow boundaries.',
       f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
-    darcy_ss: { name: 'Darcy, steady state', eq: 'Eq. 3.5', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) + S)]',
+    darcy_ss: { name: 'Darcy, steady state', eq: '', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) + S)]',
       what: 'Radial flow with a constant-pressure outer boundary pe at re.',
       when: 'Strong water drive, or a well supported by an aquifer or water injection.',
       f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
-    darcy_tr: { name: 'Darcy, transient', eq: 'Eq. 3.2', formula: 'J = kh / {162.6 Bo μo [log t + log(k/(φ μ ct rw²)) − 3.23 + 0.87S]}',
+    darcy_tr: { name: 'Darcy, transient', eq: '', formula: 'J = kh / {162.6 Bo μo [log t + log(k/(φ μ ct rw²)) − 3.23 + 0.87S]}',
       what: 'Infinite-acting flow before the pressure wave reaches any boundary. J falls as time goes on.',
       when: 'New wells and tight reservoirs early in life. t is the flow time in hours (1 month = 720 h).',
       f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 'phi', 'ct', 'rw', 'S', 't'] },
-    darcy_ca: { name: 'Darcy, non-circular area', eq: 'Eq. 3.9', formula: 'J = kh / {141.2 Bo μo [½ ln(4A/(γ CA rw²)) + S]}',
+    darcy_ca: { name: 'Darcy, non-circular area', eq: '', formula: 'J = kh / {141.2 Bo μo [½ ln(4A/(γ CA rw²)) + S]}',
       what: 'Pseudo-steady state for any drainage shape, using the Dietz shape factor CA (γ = 1.78).',
       when: 'Square, rectangular or off-centre drainage areas. CA = 31.6 for a circle; see Fig. 3.4.',
       f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 'A', 'CA', 'rw', 'S'] },
-    joshi: { name: 'Horizontal well (Joshi)', eq: 'Eq. 3.11–3.13', formula: 'J = kH h / {141.2 Bμ [ln((a + √(a² − (L/2)²))/(L/2)) + (Iani h/L) ln(Iani h/(rw(Iani+1)))]}',
+    joshi: { name: 'Horizontal well (Joshi)', eq: '', formula: 'J = kH h / {141.2 Bμ [ln((a + √(a² − (L/2)²))/(L/2)) + (Iani h/L) ln(Iani h/(rw(Iani+1)))]}',
       what: 'Steady flow in the horizontal plane and pseudo-steady flow in the vertical plane around a horizontal well.',
       when: 'Horizontal wells in undersaturated oil. Needs L/2 < 0.9 reH.',
       f: ['pr', 'kH', 'kv', 'h', 'Lh', 'reH', 'rw', 'Bo', 'mu'] },
-    vogel: { name: "Vogel's equation", eq: 'Eq. 3.19–3.21, 3.32', formula: 'q = qmax [1 − 0.2(pwf/p̄) − 0.8(pwf/p̄)²]',
+    vogel: { name: "Vogel's equation", eq: '', formula: 'q = qmax [1 − 0.2(pwf/p̄) − 0.8(pwf/p̄)²]',
       what: 'Empirical curve for solution-gas-drive reservoirs where gas and oil both flow in the reservoir.',
       when: 'Saturated reservoirs: p̄ at or below the bubble point. Works for water cuts up to about 50%.',
       src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] },
         { id: 'qmax', label: 'qmax given', f: ['pr', 'qmax'] }] },
-    genvogel: { name: 'Generalized (modified) Vogel', eq: 'Eq. 3.24–3.31', formula: 'q = J*(p̄ − pb) + (J* pb/1.8)[1 − 0.2(pwf/pb) − 0.8(pwf/pb)²]',
+    genvogel: { name: 'Generalized (modified) Vogel', eq: '', formula: 'q = J*(p̄ − pb) + (J* pb/1.8)[1 − 0.2(pwf/pb) − 0.8(pwf/pb)²]',
       what: 'Composite IPR: a straight line above the bubble point joined to a Vogel curve below it.',
       when: 'Partial two-phase reservoirs: p̄ above pb but pwf drops below pb. This is the modified Vogel in most courses.',
       src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'pb', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] },
         { id: 'test', label: 'From a well test', f: ['pr', 'pb', 'q1', 'pwf1'] }] },
-    standing: { name: "Standing's flow efficiency", eq: 'Standing (1971)', formula: 'q/qmax(FE=1) = 1.8 FE (1 − pwf/p̄) − 0.8 FE² (1 − pwf/p̄)²',
+    standing: { name: "Standing's flow efficiency", eq: '', formula: 'q/qmax(FE=1) = 1.8 FE (1 − pwf/p̄) − 0.8 FE² (1 − pwf/p̄)²',
       what: "Vogel's curve corrected for a damaged (FE < 1) or stimulated (FE > 1) well. FE = ideal drawdown / actual drawdown.",
       when: 'Saturated reservoirs where skin is not zero. FE can be estimated from skin: FE = (ln(re/rw) − 0.75)/(ln(re/rw) − 0.75 + S).',
       src: [{ id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }, { id: 'qmax', label: 'qmax(FE=1) known', f: ['pr', 'qmax'] }], fe: true },
-    fetkovich: { name: "Fetkovich's equation", eq: 'Eq. 3.22–3.23, 3.34–3.35', formula: 'q = C (p̄² − pwf²)ⁿ',
+    fetkovich: { name: "Fetkovich's equation", eq: '', formula: 'q = C (p̄² − pwf²)ⁿ',
       what: 'Back-pressure form for oil wells with two constants. It follows test data more closely than Vogel.',
       when: 'Saturated oil wells with a multi-rate (isochronal or flow-after-flow) test. n is between 0.5 and 1.',
       src: [{ id: 'cn', label: 'C and n known', f: ['pr', 'C', 'n'] }, { id: 'two', label: 'From two tests', f: ['pr', 'q1', 'pwf1', 'q2', 'pwf2'] },
         { id: 'multi', label: 'Fit a multi-rate test', f: ['pr'], table: 'pts' }] },
-    future_vogel: { name: 'Future IPR, Vogel method', eq: 'Eq. 3.50–3.52', formula: 'J*f = J*p (kro/μoBo)f / (kro/μoBo)p',
+    future_vogel: { name: 'Future IPR, Vogel method', eq: '', formula: 'J*f = J*p (kro/μoBo)f / (kro/μoBo)p',
       what: 'Predicts the IPR at a lower future reservoir pressure by scaling J* with relative permeability and fluid properties.',
       when: 'Planning ahead in a depleting saturated reservoir. The present IPR is drawn dashed for comparison.',
       f: ['pp', 'Jp', 'kro_p', 'mu_p', 'Bo_p', 'pf', 'kro_f', 'mu_f', 'Bo_f'] },
-    future_fet: { name: 'Future IPR, Fetkovich method', eq: 'Eq. 3.59–3.61', formula: "q = J'i (p̄e/pi)(p̄e² − pwf²)",
+    future_fet: { name: 'Future IPR, Fetkovich method', eq: '', formula: "q = J'i (p̄e/pi)(p̄e² − pwf²)",
       what: "Assumes kro/(μoBo) falls in proportion to pressure, so J' drops as p̄e/pi.",
       when: 'Quick future IPRs from an initial test, using only the new shut-in pressure.',
       f: ['pi', 'Ji', 'pe'] },
-    composite: { name: 'Composite IPR, layered reservoir', eq: 'Eq. 3.45–3.49', formula: 'q = Σ { J*i (pi − pbi) + (J*i pbi/1.8)[1 − 0.2(pwf/pbi) − 0.8(pwf/pbi)²] }',
+    composite: { name: 'Composite IPR, layered reservoir', eq: '', formula: 'q = Σ { J*i (pi − pbi) + (J*i pbi/1.8)[1 − 0.2(pwf/pbi) − 0.8(pwf/pbi)²] }',
       what: 'Adds the IPRs of several layers producing into one wellbore. Negative layer rates mean cross-flow into that layer.',
       when: 'Commingled zones with different pressures. Give each layer J*, or a test rate and pressure.',
       f: [], table: 'layers' },
-    manual_ipr: { name: 'Your own IPR points', eq: 'Your data', formula: 'straight lines between your points',
+    manual_ipr: { name: 'Your own IPR points', eq: '', formula: 'straight lines between your points',
       what: 'Type or paste pwf and rate pairs, for example from a table you worked by hand or a well test.',
       when: 'When your course gives IPR points directly or you want to check a hand calculation.',
       f: [], table: 'ipts' },
-    gas_bp: { name: 'Gas back-pressure equation', eq: 'Eq. 3.23 / 6.1', formula: 'qsc = C (p̄² − pwf²)ⁿ   (Mscf/d)',
+    gas_bp: { name: 'Gas back-pressure equation', eq: '', formula: 'qsc = C (p̄² − pwf²)ⁿ   (Mscf/d)',
       what: 'Rawlins–Schellhardt back-pressure equation, the standard empirical IPR for gas wells.',
       when: 'Gas wells with a multi-point (flow-after-flow or isochronal) test. n = 1 for laminar flow, 0.5 for fully turbulent.',
       src: [{ id: 'cn', label: 'C and n known', f: ['pr', 'C', 'n'] }, { id: 'two', label: 'From two tests', f: ['pr', 'q1', 'pwf1', 'q2', 'pwf2'] },
         { id: 'multi', label: 'Fit a multi-point test', f: ['pr'], table: 'pts' }] },
-    gas_pss: { name: 'Gas pseudo-steady state', eq: 'Eq. 3.10', formula: 'qsc = kh [m(p̄) − m(pwf)] / {1424 T [ln(re/rw) − ¾ + S + D qsc]}',
+    gas_pss: { name: 'Gas pseudo-steady state', eq: '', formula: 'qsc = kh [m(p̄) − m(pwf)] / {1424 T [ln(re/rw) − ¾ + S + D qsc]}',
       what: 'Darcy flow of real gas using pseudo-pressure m(p) = ∫2p/(μz)dp, calculated here with Hall–Yarborough z and Lee gas viscosity.',
       when: 'Gas wells when you know reservoir properties instead of test data. D adds non-Darcy (turbulence) skin.',
       f: ['pr', 'T', 'gg', 'k', 'h', 're', 'rw', 'S', 'D'] }
@@ -1269,43 +1270,43 @@ var META = (function () {
   };
 
   var TPRM = {
-    liquid: { name: 'Single-phase liquid', eq: 'Eq. 4.1–4.6', formula: 'Δp = ρΔz + ρΔu²/2gc + 2fF ρu²L/(gc D)',
+    liquid: { name: 'Single-phase liquid', eq: '', formula: 'Δp = ρΔz + ρΔu²/2gc + 2fF ρu²L/(gc D)',
       what: 'Mechanical energy balance for liquid only, with Chen friction factor.',
       when: 'Wellhead pressure above the bubble point, so no free gas in the tubing.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'wc', 'api', 'gw', 'muo', 'muw'] },
-    pc: { name: 'Poettmann–Carpenter', eq: 'Eq. 4.8–4.17', formula: 'Δp = (ρ̄ + k̄/ρ̄) Δh/144,  k̄ = f qo² M² / (7.4137×10¹⁰ D⁵)',
+    pc: { name: 'Poettmann–Carpenter', eq: '', formula: 'Δp = (ρ̄ + k̄/ρ̄) Δh/144,  k̄ = f qo² M² / (7.4137×10¹⁰ D⁵)',
       what: 'Homogeneous no-slip model. Friction factor from Guo–Ghalambor fit of the Poettmann–Carpenter chart; Rs and Bo from Standing.',
       when: 'Quick estimates and high-rate wells. Ignores slip, so it is less accurate at low rates. Uses one step over the tubing like the book spreadsheet.',
       f: ['phf', 'L', 'ang', 'd', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'bw', 'pcSeg'] },
-    gg: { name: 'Guo–Ghalambor', eq: 'Eq. 4.18–4.25', formula: 'closed-form integral of the four-phase (gas–oil–water–sand) no-slip equation',
+    gg: { name: 'Guo–Ghalambor', eq: '', formula: 'closed-form integral of the four-phase (gas–oil–water–sand) no-slip equation',
       what: 'Integrated no-slip model that handles gas, oil, water and produced sand. Gas rate = GLR × liquid rate.',
       when: 'Deviated wells and wells producing solids. Easy to use because it needs no step-by-step march.',
       f: ['phf', 'L', 'ang', 'd', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'qs', 'gs'] },
-    hb: { name: 'Hagedorn–Brown (modified)', eq: 'Eq. 4.26–4.48', formula: '144 dp/dz = ρ̄ + fF Mt² / (7.413×10¹⁰ D⁵ ρ̄),  ρ̄ = yL ρL + (1 − yL) ρG',
+    hb: { name: 'Hagedorn–Brown (modified)', eq: '', formula: '144 dp/dz = ρ̄ + fF Mt² / (7.413×10¹⁰ D⁵ ρ̄),  ρ̄ = yL ρL + (1 − yL) ρG',
       what: 'Separated-flow correlation with liquid holdup from the three Hagedorn–Brown charts, plus Griffith for bubble flow.',
       when: 'Vertical oil wells. Guo recommends it as the most accurate general choice. Calculated down the tubing in 40 steps.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw'], solgas: true },
-    bb: { name: 'Beggs–Brill', eq: 'Multiphase notes §2.5.1', formula: 'dp/dL = [ρs g sinθ + ftp ρn vm²/(2D)] / (1 − Ek)',
+    bb: { name: 'Beggs–Brill', eq: '', formula: 'dp/dL = [ρs g sinθ + ftp ρn vm²/(2D)] / (1 − Ek)',
       what: 'Flow-pattern-based holdup (segregated, intermittent, distributed, transition) with inclination correction and Palmer factor.',
       when: 'Deviated and horizontal wells and surface lines. Works for any angle.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw'], solgas: true },
-    avgtz: { name: 'Average T and z method', eq: 'Eq. 4.52–4.58', formula: 'pwf² = eˢ phf² + 6.67×10⁻⁴ (eˢ − 1) fM qsc² z̄² T̄² / (d⁵ cosθ),  s = 0.0375 γg L cosθ / (z̄ T̄)',
+    avgtz: { name: 'Average T and z method', eq: '', formula: 'pwf² = eˢ phf² + 6.67×10⁻⁴ (eˢ − 1) fM qsc² z̄² T̄² / (d⁵ cosθ),  s = 0.0375 γg L cosθ / (z̄ T̄)',
       what: 'Dry gas flow using one average temperature and z-factor for the whole tubing.',
       when: 'Dry gas wells. Good when temperature and z do not change much with depth.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg'] },
-    cs: { name: 'Cullender–Smith', eq: 'Eq. 4.59–4.68', formula: '∫ I dp = 18.75 γg L,  I = (p/zT) / [0.001 cosθ (p/zT)² + 0.6666 fM q² / d⁵]',
+    cs: { name: 'Cullender–Smith', eq: '', formula: '∫ I dp = 18.75 γg L,  I = (p/zT) / [0.001 cosθ (p/zT)² + 0.6666 fM q² / d⁵]',
       what: 'Dry gas flow integrated in two halves, letting z and T change with depth.',
       when: 'Dry gas wells, especially deep or hot wells. Usually within 1 psi of the average T and z method.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg'] },
-    gray: { name: 'Gray', eq: 'Multiphase notes §2.5.5', formula: 'holdup: HL = 1 − (1 − λL)(1 − exp{−2.314 [N1(1 + 205/N2)]^B})',
+    gray: { name: 'Gray', eq: '', formula: 'holdup: HL = 1 − (1 − λL)(1 − exp{−2.314 [N1(1 + 205/N2)]^B})',
       what: 'Correlation for gas wells producing condensate and water, with an effective roughness from the liquid film.',
       when: 'Wet gas and condensate wells: velocities under 50 ft/s, tubing under 3½ in, liquids up to about 50 bbl/MMscf.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg', 'cgr', 'wgr', 'api', 'gw', 'sigma'] },
-    ggmist: { name: 'Guo–Ghalambor mist flow', eq: 'Section 4.5', formula: 'four-phase closed form with gas as the main phase',
+    ggmist: { name: 'Guo–Ghalambor mist flow', eq: '', formula: 'four-phase closed form with gas as the main phase',
       what: 'The Guo–Ghalambor model applied to gas wells carrying liquid droplets (mist) and solids.',
       when: 'Gas wells producing some condensate, water or sand.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg', 'cgr', 'wgr', 'api', 'gw', 'qs', 'gs'] },
-    manual: { name: 'Your pwf and q points', eq: 'Your data', formula: 'straight lines between your points',
+    manual: { name: 'Your pwf and q points', eq: '', formula: 'straight lines between your points',
       what: 'Type or paste rate and pwf pairs from gradient curves (Gilbert charts) or a hand calculation.',
       when: 'When your course reads TPR from pressure-gradient charts.',
       f: [], table: 'tpts' }
@@ -1736,7 +1737,7 @@ var Plot = (function () {
     box.appendChild(el('label', { class: 'fld', for: 'ipr-sel' }, [el('span', { class: 'lab', text: 'Method' }), sel]));
     var meta = META.IPR[cur().m];
     box.appendChild(el('div', { class: 'eqbox' }, [math(TEX.m[meta.id], meta.formula, true)]));
-    box.appendChild(el('details', { class: 'about' }, [el('summary', { text: 'What is it and when to use it (' + meta.eq + ')' }), el('p', {}, [el('b', { text: 'What it is: ' }), meta.what]), el('p', {}, [el('b', { text: 'Use it when: ' }), meta.when])]));
+    box.appendChild(el('details', { class: 'about' }, [el('summary', { text: 'What is it and when to use it' }), el('p', {}, [el('b', { text: 'What it is: ' }), meta.what]), el('p', {}, [el('b', { text: 'Use it when: ' }), meta.when])]));
   }
   function renderIprForm() {
     var M = cur(), meta = META.IPR[M.m], box = $('#iprform'); box.innerHTML = '';
@@ -1854,7 +1855,7 @@ var Plot = (function () {
     }
     if (M.tm.some(function (id) { return id === 'avgtz' || id === 'cs'; })) {
       opts.appendChild(el('div', { class: 'optrow' }, [el('span', { class: 'olab', text: 'Friction factor (dry gas)' }),
-        seg([['nik', 'Nikuradse, Eq. 4.58'], ['katz', 'Katz–Lee, Eq. 4.56']], M.tpr.fmSrc || 'nik', function (v) { M.tpr.fmSrc = v; dirty(); renderTprForm(); }, 'Friction factor')]));
+        seg([['nik', 'Nikuradse'], ['katz', 'Katz–Lee']], M.tpr.fmSrc || 'nik', function (v) { M.tpr.fmSrc = v; dirty(); renderTprForm(); }, 'Friction factor')]));
     }
     if (opts.childNodes.length) box.appendChild(opts);
   }
@@ -1950,7 +1951,7 @@ var Plot = (function () {
       for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
       if (M.src[M.m] === 'res' && META.IPR[M.m].src && num(M.ipr.A) > 0) {
         info.insertBefore(el('div', { class: 'kv' }, [el('span', { text: 're from A (ft)' }), el('b', { text: f0(Math.sqrt(43560 * num(M.ipr.A) / Math.PI)) })]), info.firstChild);
-        info.appendChild(el('p', { class: 'hint', text: 'J* uses Eq. 3.8 (pseudo-steady state) with re = √(43,560 A / π). φ and ct are listed as in the book but only matter for transient flow.' }));
+        info.appendChild(el('p', { class: 'hint', text: 'J* uses the pseudo-steady-state formula with re = √(43,560 A / π). φ and ct are listed as in the book but only matter for transient flow.' }));
       }
     }
     var S = state.sens, key = S.key[state.mode], useSens = $('#cmp-details').open;
