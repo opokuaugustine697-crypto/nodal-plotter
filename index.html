@@ -394,6 +394,10 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 }
 #view { margin: 0 4px; }
 #view button { font-size: 13.5px; padding-inline: 6px; }
+.sec-h h2 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; margin-right: 10px; vertical-align: 2px; }
+#exsel { margin-top: 4px; }
+#sec-pi .sec-h, #sec-pts .sec-h, #sec-tpr .sec-h { flex-direction: column; align-items: flex-start; gap: 2px; }
+#ptsgrid .grid input { min-width: 0; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* ===== one-screen layout ===== */
@@ -511,14 +515,23 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
 
     <section class="left">
       <div class="card sec" id="sec-ipr">
-        <div class="sec-h"><h2>Inflow</h2><span class="tag">IPR · what the reservoir delivers</span></div>
-        <select id="exsel" aria-label="Load a book example"><option value="">Load a book example…</option></select>
+        <div class="sec-h"><h2><span class="num">1</span>Choose the IPR formula</h2></div>
         <div id="methods" class="stack"></div>
+        <select id="exsel" aria-label="Load a book example"><option value="">Or load a book example…</option></select>
+      </div>
+
+      <div class="card sec" id="sec-pi">
+        <div class="sec-h"><h2><span class="num">2</span>Productivity index</h2><span class="tag">from reservoir data or a well test</span></div>
         <div id="iprform" class="stack"></div>
       </div>
 
+      <div class="card sec" id="sec-pts">
+        <div class="sec-h"><h2><span class="num">3</span>Your pwf and q points</h2><span class="tag">plotted as you type</span></div>
+        <div id="ptsgrid" class="stack"></div>
+      </div>
+
       <div class="card sec" id="sec-tpr">
-        <div class="sec-h"><h2>Outflow</h2><span class="tag">TPR · tick one or more <b id="tprcount" hidden></b></span></div>
+        <div class="sec-h"><h2>Tubing correlation</h2><span class="tag">optional · tick one or more <b id="tprcount" hidden></b></span></div>
         <div id="tprlist" aria-label="TPR correlations"></div>
         <div id="tprform" class="stack"></div>
       </div>
@@ -635,7 +648,7 @@ var E = (function () {
   var IPR = {};
   // Straight-line PI
   IPR.pi = function (P) {
-    var J = P.src === 'test' ? P.q1 / (P.pr - P.pwf1) : P.J;
+    var J = P.src === 'res' ? darcyJ(P, 'pss') : P.src === 'test' ? P.q1 / (P.pr - P.pwf1) : P.J;
     return { pr: P.pr, q: function (pwf) { return J * (P.pr - pwf); }, info: { 'J (stb/d/psi)': J, 'AOF (stb/d)': J * P.pr } };
   };
   function darcyJ(P, kind) {
@@ -1178,7 +1191,7 @@ var META = (function () {
     pi: { name: 'Straight-line PI', eq: 'Eq. 3.29 / 6.5', formula: 'q = J (p̄ − pwf)',
       what: 'A straight line from p̄ down to zero pressure. J is constant because only liquid flows.',
       when: 'Undersaturated oil when pwf stays above the bubble point. Use it when you have J or one test point.',
-      src: [{ id: 'J', label: 'J known', f: ['pr', 'J'] }, { id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }] },
     darcy_pss: { name: 'Darcy, pseudo-steady state', eq: 'Eq. 3.8', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) − ¾ + S)]',
       what: 'Radial flow to a vertical well in a closed circular drainage area, using average reservoir pressure. Below pb the curve bends using Eq. 3.28.',
       when: 'Most producing wells, once the pressure disturbance has reached all no-flow boundaries.',
@@ -1202,17 +1215,17 @@ var META = (function () {
     vogel: { name: "Vogel's equation", eq: 'Eq. 3.19–3.21, 3.32', formula: 'q = qmax [1 − 0.2(pwf/p̄) − 0.8(pwf/p̄)²]',
       what: 'Empirical curve for solution-gas-drive reservoirs where gas and oil both flow in the reservoir.',
       when: 'Saturated reservoirs: p̄ at or below the bubble point. Works for water cuts up to about 50%.',
-      src: [{ id: 'qmax', label: 'qmax known', f: ['pr', 'qmax'] }, { id: 'J', label: 'From J*', f: ['pr', 'J'] },
-        { id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] },
+        { id: 'qmax', label: 'qmax given', f: ['pr', 'qmax'] }] },
     genvogel: { name: 'Generalized (modified) Vogel', eq: 'Eq. 3.24–3.31', formula: 'q = J*(p̄ − pb) + (J* pb/1.8)[1 − 0.2(pwf/pb) − 0.8(pwf/pb)²]',
       what: 'Composite IPR: a straight line above the bubble point joined to a Vogel curve below it.',
       when: 'Partial two-phase reservoirs: p̄ above pb but pwf drops below pb. This is the modified Vogel in most courses.',
-      src: [{ id: 'J', label: 'J* known', f: ['pr', 'pb', 'J'] }, { id: 'res', label: 'From reservoir data', f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
-        { id: 'test', label: 'From a test point', f: ['pr', 'pb', 'q1', 'pwf1'] }] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
+        { id: 'test', label: 'From a well test', f: ['pr', 'pb', 'q1', 'pwf1'] }] },
     standing: { name: "Standing's flow efficiency", eq: 'Standing (1971)', formula: 'q/qmax(FE=1) = 1.8 FE (1 − pwf/p̄) − 0.8 FE² (1 − pwf/p̄)²',
       what: "Vogel's curve corrected for a damaged (FE < 1) or stimulated (FE > 1) well. FE = ideal drawdown / actual drawdown.",
       when: 'Saturated reservoirs where skin is not zero. FE can be estimated from skin: FE = (ln(re/rw) − 0.75)/(ln(re/rw) − 0.75 + S).',
-      src: [{ id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }, { id: 'qmax', label: 'qmax(FE=1) known', f: ['pr', 'qmax'] }], fe: true },
+      src: [{ id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }, { id: 'qmax', label: 'qmax(FE=1) known', f: ['pr', 'qmax'] }], fe: true },
     fetkovich: { name: "Fetkovich's equation", eq: 'Eq. 3.22–3.23, 3.34–3.35', formula: 'q = C (p̄² − pwf²)ⁿ',
       what: 'Back-pressure form for oil wells with two constants. It follows test data more closely than Vogel.',
       when: 'Saturated oil wells with a multi-rate (isochronal or flow-after-flow) test. n is between 0.5 and 1.',
@@ -1289,12 +1302,12 @@ var META = (function () {
       what: 'The Guo–Ghalambor model applied to gas wells carrying liquid droplets (mist) and solids.',
       when: 'Gas wells producing some condensate, water or sand.',
       f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg', 'cgr', 'wgr', 'api', 'gw', 'qs', 'gs'] },
-    manual: { name: 'Your own TPR points', eq: 'Your data', formula: 'straight lines between your points',
+    manual: { name: 'Your pwf and q points', eq: 'Your data', formula: 'straight lines between your points',
       what: 'Type or paste rate and pwf pairs from gradient curves (Gilbert charts) or a hand calculation.',
       when: 'When your course reads TPR from pressure-gradient charts.',
       f: [], table: 'tpts' }
   };
-  var TPR_LIST = { oil: ['hb', 'bb', 'pc', 'gg', 'liquid', 'manual'], gas: ['avgtz', 'cs', 'gray', 'ggmist', 'manual'] };
+  var TPR_LIST = { oil: ['hb', 'bb', 'pc', 'gg', 'liquid'], gas: ['avgtz', 'cs', 'gray', 'ggmist'] };
 
   var TUBING = [['1.050 in (0.824)', 0.824], ['1.315 in (1.049)', 1.049], ['1.660 in (1.380)', 1.38], ['1.900 in (1.610)', 1.61],
     ['2 3/8 in (1.995)', 1.995], ['2 7/8 in, 8.6 lb (2.259)', 2.259], ['2 7/8 in, 6.5 lb (2.441)', 2.441], ['3 1/2 in (2.992)', 2.992], ['4 1/2 in (3.958)', 3.958]];
@@ -1312,11 +1325,11 @@ var META = (function () {
   function o() { var r = {}; for (var i = 0; i < arguments.length; i++) for (var k in arguments[i]) r[k] = arguments[i][k]; return r; }
 
   var EX = [
-    { id: 'ex62', chk: { op: 1, v: 1127 }, label: 'Ex. 6.2: PI + Poettmann–Carpenter', mode: 'oil', m: 'pi', src: 'J', ipr: { pr: 3000, J: 1 }, tm: ['pc'], tpr: o(oilW, {}), book: '1,127 stb/d at 1,873 psia' },
+    { id: 'ex62', chk: { op: 1, v: 1127 }, label: 'Ex. 6.2: PI + Poettmann–Carpenter', mode: 'oil', m: 'pi', src: 'test', ipr: { pr: 3000, q1: 1000, pwf1: 2000 }, tm: ['pc'], tpr: o(oilW, {}), book: '1,127 stb/d at 1,873 psia' },
     { id: 'ex63', chk: { op: 1, v: 1268 }, label: 'Ex. 6.3: Vogel + Guo–Ghalambor', mode: 'oil', m: 'vogel', src: 'qmax', ipr: { pr: 3000, qmax: 2000 }, tm: ['gg'],
       tpr: o(oilW, { phf: 300, thf: 100, tbh: 160, d: 1.995, L: 7000, ang: 20, wc: 30, glr: 789, api: 34.97, gw: 1.05, gg: 0.7, qs: 1, gs: 2.65 }),
       book: '1,268 stb/d at 1,688 psia (book holds gas at 1 MMscf/d; here GLR = 789)' },
-    { id: 'ex64', chk: { op: 1, v: 2200 }, label: 'Ex. 6.4: Generalized Vogel + Hagedorn–Brown', mode: 'oil', m: 'genvogel', src: 'J', ipr: { pr: 5000, pb: 4000, J: 1.5 }, tm: ['hb'],
+    { id: 'ex64', chk: { op: 1, v: 2200 }, label: 'Ex. 6.4: Generalized Vogel + Hagedorn–Brown', mode: 'oil', m: 'genvogel', src: 'test', ipr: { pr: 5000, pb: 4000, q1: 750, pwf1: 4500 }, tm: ['hb'],
       tpr: o(oilW, { phf: 450, thf: 80, tbh: 180, d: 1.995, L: 9850, ang: 0, wc: 10, glr: 500, api: 45, gw: 1.05, gg: 0.7, muo: 2, sigma: 30, bw: 1, solgas: 'free' }),
       book: 'about 2,200 stb/d at 3,500 psia, read from Fig. 6.2. Hagedorn–Brown here gives 2,365 (all gas free, as in the book spreadsheet) or 2,023 (solution gas subtracted), which bracket it.' },
     { id: 'ex61', chk: { op: 1, v: 1478 }, label: 'Ex. 6.1: Gas back-pressure + Average T&z', mode: 'gas', m: 'gas_bp', src: 'cn', ipr: { pr: 2000, C: 0.01, n: 0.8 }, tm: ['avgtz', 'cs'], tpr: o(gasW, {}), book: '1,478 Mscf/d at 1,059 psia' },
@@ -1566,13 +1579,14 @@ var Plot = (function () {
     var ipr = META.o(META.IPR_DEF, ex.ipr);
     var srcs = {}; Object.keys(META.IPR).forEach(function (k) { var s = META.IPR[k].src; if (s) srcs[k] = s[0].id; });
     srcs[ex.m] = ex.src || srcs[ex.m];
-    var tpts = mode === 'oil' ? clone(META.TPTS_DEF) : [{ q: 300, p: 1020 }, { q: 800, p: 1030 }, { q: 1200, p: 1045 }, { q: 1600, p: 1065 }, { q: 1900, p: 1085 }];
+    var tpts = [{}, {}, {}, {}, {}];
     if (mode === 'gas') { ipr.ipts = [{ pwf: 2000, q: 0 }, { pwf: 1500, q: 1000 }, { pwf: 1000, q: 1500 }, { pwf: 500, q: 1800 }, { pwf: 0, q: 1913 }]; ipr.pts = [{ pwf: 1800, q: 600 }, { pwf: 1500, q: 1000 }, { pwf: 1000, q: 1450 }]; ipr.C = 0.01; ipr.n = 0.8; }
     return { m: ex.m, src: srcs, ipr: ipr, tm: ex.tm.slice(), tpr: clone(ex.tpr), tpts: tpts, ex: ex.id };
   }
   var state0 = { mode: 'oil', tab: 'ipr', modes: { oil: freshMode('oil'), gas: freshMode('gas') }, sens: { on: false, key: { oil: 'd', gas: 'd' }, vals: {} }, pins: [], tbl: { by: 'rate', n: 11 }, calc: { pwf: '', q: '' }, hidden: {} };
   var state = state0; try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.v === 1) { state = saved.s; } } catch (e) { }
-  state.pins = []; state.ui = state.ui || {}; state.ui.ipList = false; if (state.tab === 'res' || !state.tab) state.tab = 'ipr';
+  ['oil', 'gas'].forEach(function (md) { var Mm = state.modes && state.modes[md]; if (!Mm) return; Mm.tm = (Mm.tm || []).filter(function (t) { return t !== 'manual' && META.TPRM[t]; }); Mm.tpts = Mm.tpts || []; if (!state.v10) Mm.tpts = [{}, {}, {}, {}, {}]; for (var k in META.IPR) { var s = META.IPR[k].src; if (s && !s.some(function (x) { return x.id === Mm.src[k]; })) Mm.src[k] = s[0].id; } });
+  state.v10 = 1; state.pins = []; state.ui = state.ui || {}; state.ui.ipList = false; if (state.tab === 'res' || !state.tab) state.tab = 'ipr';
   var saveT;
   function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, s: state })); } catch (e) { } }, 400); }
   function cur() { return state.modes[state.mode]; }
@@ -1746,6 +1760,13 @@ var Plot = (function () {
     box.appendChild(el('div', { id: 'iprinfo', class: 'info' }));
   }
 
+  function renderPts() {
+    var box = $('#ptsgrid'); box.innerHTML = '';
+    box.appendChild(grid([{ k: 'p', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], cur().tpts, function () { renderTprPtsNote(); schedule(); }, 'g-tpts-' + state.mode));
+    box.appendChild(el('p', { id: 'ptsnote', class: 'hint' })); renderTprPtsNote();
+  }
+  function renderTprPtsNote() { var n = ptsOk(cur()).length, p = $('#ptsnote'); if (p) p.textContent = n >= 2 ? n + ' points on the graph. Where this line crosses the IPR is the operating point.' : n === 1 ? '1 point on the graph. Add one more to draw the line.' : 'Nothing typed yet.'; }
+
   /* ---------- TPR panel ---------- */
   function renderTprList() {
     var box = $('#tprlist'); box.innerHTML = '';
@@ -1766,7 +1787,7 @@ var Plot = (function () {
   }
   function renderTprForm() {
     var M = cur(), box = $('#tprform'); box.innerHTML = '';
-    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Tick one or more correlations above to draw the tubing curve. Tick several to compare them on one graph.' })); return; }
+    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Optional. Tick a correlation to have the app calculate the tubing curve for you.' })); return; }
     M.tm.forEach(function (id, i) {
       var meta = META.TPRM[id], h = el('div', { class: 'sel-h' }, [el('span', { class: 'sw' }), el('span', { class: 'sel-n', text: meta.name }), el('span', { class: 'sel-eq', text: meta.eq })]);
       h.firstChild.style.background = colorFor(i);
@@ -1800,10 +1821,6 @@ var Plot = (function () {
         seg([['nik', 'Nikuradse, Eq. 4.58'], ['katz', 'Katz–Lee, Eq. 4.56']], M.tpr.fmSrc || 'nik', function (v) { M.tpr.fmSrc = v; dirty(); renderTprForm(); }, 'Friction factor')]));
     }
     if (opts.childNodes.length) box.appendChild(opts);
-    if (M.tm.indexOf('manual') >= 0) {
-      box.appendChild(el('h4', { text: 'Your TPR points' }));
-      box.appendChild(grid([{ k: 'q', label: 'q (' + rateUnit() + ')' }, { k: 'p', label: 'pwf (psia)' }], M.tpts, schedule, 'g-tpts-' + state.mode));
-    }
   }
 
   /* ---------- Compare panel ---------- */
@@ -1820,9 +1837,9 @@ var Plot = (function () {
     box.appendChild(el('div', { class: 'fields' }, [
       el('label', { class: 'fld', for: 'sens-key' }, [el('span', { class: 'lab', text: 'Change this input' }), sel]),
       el('label', { class: 'fld', for: 'sens-vals' }, [el('span', { class: 'lab' }, ['Values', el('em', { text: 'comma separated' })]), vals])]));
-    var prim = cur().tm[0];
+    var prim = tms(cur())[0];
     box.appendChild(el('p', { class: 'hint', text: 'While this section is open, the graph draws one curve for each value. Close it to go back to a single curve.' }));
-    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses the first ticked correlation: ' + META.TPRM[prim].name + '.' : 'Tick a TPR correlation to see operating points.' }));
+    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses ' + (prim === 'manual' ? 'your pwf and q points' : META.TPRM[prim].name) + ' for the tubing.' : 'Enter pwf and q points in step 3 to see operating points.' }));
     box.appendChild(el('div', { id: 'senstbl' }));
   }
   /* ---------- compute ---------- */
@@ -1832,6 +1849,8 @@ var Plot = (function () {
     return { bg: g('--panel'), ink: g('--ink'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), ipr: g('--ipr'), op: g('--op'), calc: g('--calc'),
       t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin') };
   }
+  function ptsOk(M) { return M.tpts.filter(function (t) { return isFinite(num(t.q)) && isFinite(num(t.p)) && t.q !== '' && t.p !== ''; }); }
+  function tms(M) { return (ptsOk(M).length >= 2 ? ['manual'] : []).concat(M.tm.filter(function (t) { return t !== 'manual'; })); }
   function view() { var v = state.view || 'both'; return v === 'ipr' || v === 'tpr' ? v : 'both'; }
   function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
   function scenario(ov) {
@@ -1884,7 +1903,8 @@ var Plot = (function () {
     if (!(aof > 0) || !isFinite(aof)) return fail('The inflow curve gives no flow. Check the reservoir pressure and the other red boxes.');
     errBox.hidden = !warn.length; errBox.textContent = warn.join(' ');
     var qHi = aof;
-    if (M.tm.indexOf('manual') >= 0) res.W.pts.forEach(function (p) { if (isFinite(p.q)) qHi = Math.max(qHi, p.q); });
+    ptsOk(M).forEach(function (p) { qHi = Math.max(qHi, num(p.q)); });
+    if (0) res.W.pts.forEach(function (p) { if (isFinite(p.q)) qHi = Math.max(qHi, p.q); });
     // IPR info
     var info = $('#iprinfo');
     if (info) {
@@ -1908,10 +1928,11 @@ var Plot = (function () {
       }
       if (M.m === 'fetkovich' && M.src.fetkovich === 'two' || M.m === 'gas_bp' && M.src.gas_bp === 'two') series.push({ name: 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }, { x: M.ipr.q2, y: M.ipr.pwf2 }] });
       if ((M.src[M.m] === 'test') && M.ipr.q1 > 0) series.push({ name: 'Test point', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }] });
-      M.tm.forEach(function (model, i) {
+      var one = ptsOk(M); if (one.length === 1) series.push({ name: 'Your point', color: C.t[0], dots: true, width: 0.01, kind: 'tpr', pts: [{ x: num(one[0].q), y: num(one[0].p) }] });
+      tms(M).forEach(function (model, i) {
         var tf = E.tprFn(model, res.W), col = C.t[i % C.t.length];
         var pts = tprPts(tf, qHi, model, res.W);
-        series.push({ name: 'TPR: ' + META.TPRM[model].name, color: col, pts: pts, kind: 'tpr', model: model, fn: tf, dots: model === 'manual' });
+        series.push({ name: model === 'manual' ? 'TPR: your points' : 'TPR: ' + META.TPRM[model].name, color: col, pts: pts, kind: 'tpr', model: model, fn: tf, dots: model === 'manual' });
         var op = E.operating(ipr, tf, qHi, 60);
         op.forEach(function (o) {
           ops.push({ q: o.q, p: o.p, stable: o.stable, model: model, color: col });
@@ -1919,7 +1940,7 @@ var Plot = (function () {
         });
       });
     } else {
-      var prim = M.tm[0];
+      var prim = tms(M)[0];
       sensVals.forEach(function (v, i) {
         var col = C.t[i % C.t.length], r;
         try { r = scenario({ k: key, v: v }); } catch (e) { return; }
@@ -2025,7 +2046,8 @@ var Plot = (function () {
     function stat(k, v, u) { return el('div', { class: 'op-v' }, [el('span', { class: 'op-k', text: k }), el('b', { text: v }), el('span', { class: 'op-u', text: u })]); }
     renderBook(); if (last.useSens) $('#book').hidden = true;
     var V = view();
-    if (V === 'ipr' || (!M.tm.length && !last.useSens && V === 'both')) {
+    var TM = tms(M);
+    if (V === 'ipr' || (!TM.length && !last.useSens && V === 'both')) {
       var exNow = META.EX.filter(function (e) { return e.id === M.ex; })[0];
       if (!exNow || !exNow.chk || exNow.chk.op) $('#book').hidden = true;
       var inf = last.ipr.info || {}, aofK = null;
@@ -2033,17 +2055,17 @@ var Plot = (function () {
       var aofV = aofK ? inf[aofK] : last.ipr.q(0);
       box.appendChild(el('div', { class: 'op-h', text: 'Inflow only: ' + META.IPR[M.m].name }));
       box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
-      box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'No tubing correlation is ticked, so there is no operating point yet. Pick one under Outflow.' }));
-      if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Choose a TPR correlation', onclick: function () { setTab('tpr', true); } }));
-      mini.textContent = (V === 'ipr' ? 'IPR only' : 'No TPR yet') + ' · AOF ' + f0(aofV) + ' ' + U;
+      box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'Type at least two pwf and q points in step 3 to find where the well flows.' }));
+      if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Enter pwf and q points', onclick: function () { setTab('pts', true); } }));
+      mini.textContent = (V === 'ipr' ? 'IPR only' : 'Add pwf and q points') + ' · AOF ' + f0(aofV) + ' ' + U;
       return;
     }
     if (V === 'tpr') {
       $('#book').hidden = true;
       box.appendChild(el('div', { class: 'op-h', text: 'Tubing only' }));
-      if (!M.tm.length && !last.useSens) box.appendChild(el('p', { class: 'op-note', text: 'No tubing correlation is ticked yet. Pick one under Outflow.' }));
+      if (!TM.length && !last.useSens) box.appendChild(el('p', { class: 'op-note', text: 'No tubing curve yet. Type pwf and q points in step 3.' }));
       else box.appendChild(el('p', { class: 'op-note', text: 'Each curve is the bottom-hole pressure the tubing needs at each rate. Use the calculator below to read pwf at a rate, or the rate for a pwf.' }));
-      mini.textContent = 'TPR only · ' + (last.useSens ? last.sensRows.length + ' values' : M.tm.length + ' curve' + (M.tm.length === 1 ? '' : 's'));
+      mini.textContent = 'TPR only · ' + (last.useSens ? last.sensRows.length + ' values' : TM.length + ' curve' + (TM.length === 1 ? '' : 's'));
       return;
     }
     if (last.useSens) {
@@ -2057,19 +2079,19 @@ var Plot = (function () {
       mini.textContent = 'Comparing ' + last.sensRows.length + ' values';
       return;
     }
-    if (!M.tm.length) {
+    if (!TM.length) {
       box.appendChild(el('div', { class: 'op-empty' }, [el('p', { class: 'op-note', text: 'Only the IPR is drawn. Pick a tubing correlation to find where the well will flow.' }),
         el('button', { type: 'button', class: 'btn sm', text: 'Choose a TPR correlation', onclick: function () { setTab('tpr', true); } })]));
       mini.textContent = 'Pick a TPR correlation';
       return;
     }
-    var first = null, compact = M.tm.length > 1;
-    M.tm.forEach(function (model, i) {
+    var first = null, compact = TM.length > 1;
+    TM.forEach(function (model, i) {
       var st = last.ops.filter(function (o) { return o.model === model && o.stable; })[0];
       var sw = el('span', { class: 'sw' }); sw.style.background = colorFor(i);
       var row = el('div', { class: 'op' + (compact ? ' compact' : '') }, [el('span', { class: 'op-h' }, [sw, META.TPRM[model].name])]);
       if (st) { first = first || st; row.appendChild(el('div', { class: 'op-stats' }, [stat('Rate, q', f0(st.q), U), stat('Pressure, pwf', f0(st.p), 'psia')])); }
-      else row.appendChild(el('div', { class: 'op-none', text: 'No natural flow: the curves do not cross. Try a lower wellhead pressure or another tubing size.' }));
+      else row.appendChild(el('div', { class: 'op-none', text: model === 'manual' ? 'Your points do not cross the IPR yet. Add points over a wider range of rates.' : 'No natural flow: the curves do not cross. Try a lower wellhead pressure or another tubing size.' }));
       box.appendChild(row);
     });
     if (first) { mini.appendChild(document.createTextNode(f0(first.q) + ' ')); mini.appendChild(el('small', { text: U + ' at ' })); mini.appendChild(document.createTextNode(f0(first.p) + ' ')); mini.appendChild(el('small', { text: 'psia' })); }
@@ -2240,7 +2262,7 @@ var Plot = (function () {
 
   /* ---------- tabs, mode, examples ---------- */
   function setTab(t, jump) {
-    var target = { ipr: '#sec-ipr', tpr: '#sec-tpr', cmp: '#cmp-details', res: '#pane-res' }[t];
+    var target = { ipr: '#sec-ipr', pi: '#sec-pi', pts: '#sec-pts', tpr: '#sec-tpr', cmp: '#cmp-details', res: '#pane-res' }[t];
     if (t === 'cmp') { $('#cmp-details').open = true; }
     if (jump && target) { var e = $(target); if (t === 'ipr' || t === 'res') window.scrollTo({ top: 0, behavior: 'smooth' }); else e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
@@ -2249,7 +2271,7 @@ var Plot = (function () {
   if (window.IntersectionObserver) new IntersectionObserver(function (es) { $('#mini').classList.toggle('show', !es[0].isIntersecting); }, { threshold: 0.15 }).observe($('#plotcard'));
   $('#cmp-details').addEventListener('toggle', function () { schedule(); });
 
-  function renderView() { var v = view(); $$('#view button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); $('#plot-title').textContent = v === 'ipr' ? 'IPR curve' : v === 'tpr' ? 'TPR curve' + ((cur().tm.length > 1 || last && last.useSens) ? 's' : '') : 'IPR and TPR curves'; }
+  function renderView() { var v = view(); $$('#view button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); $('#plot-title').textContent = v === 'ipr' ? 'IPR curve' : v === 'tpr' ? 'TPR curve' + ((tms(cur()).length > 1 || last && last.useSens) ? 's' : '') : 'IPR and TPR curves'; }
   $$('#view button').forEach(function (b) { b.addEventListener('click', function () { state.view = b.dataset.v; save(); renderView(); compute(); }); });
   var TH = 'nodal-plotter-theme', theme = 'auto', thBtn = $('#btn-theme');
   var ICON = {
@@ -2279,7 +2301,7 @@ var Plot = (function () {
     var M = state.modes[ex.mode];
     M.m = ex.m; if (ex.src) M.src[ex.m] = ex.src;
     for (var k in ex.ipr) M.ipr[k] = ex.ipr[k];
-    M.tm = ex.tm.slice(); M.tpr = clone(ex.tpr); M.ex = ex.id;
+    M.tm = ex.tm.slice(); M.tpr = clone(ex.tpr); M.tpts = [{}, {}, {}, {}, {}]; M.ex = ex.id;
     state.sens.on = false;
     setMode(ex.mode);
     setTab('ipr', true);
@@ -2288,7 +2310,7 @@ var Plot = (function () {
   });
 
   function renderAll() {
-    renderMethods(); renderIprForm(); renderTprList(); renderTprForm(); renderCompare(); renderBook();
+    renderMethods(); renderIprForm(); renderPts(); renderTprList(); renderTprForm(); renderCompare(); renderBook();
     $('#tbl-by').value = state.tbl.by;
     compute();
   }
