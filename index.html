@@ -396,6 +396,7 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 #view button { font-size: 13.5px; padding-inline: 6px; }
 .sec-h h2 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; margin-right: 10px; vertical-align: 2px; }
 #exsel { margin-top: 4px; }
+#mode[hidden] { display: none !important; }
 #sec-pi .sec-h, #sec-pts .sec-h, #sec-tpr .sec-h { flex-direction: column; align-items: flex-start; gap: 2px; }
 #ptsgrid .grid input { min-width: 0; }
 table.ptab td.qout { padding: 0 12px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--panel2); color: var(--ink); min-width: 80px; }
@@ -487,7 +488,7 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
       <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 4c2 8 6 11 14 13"/><path d="M3 15c5-3 9-4 14-4"/><circle cx="10.2" cy="12.6" r="1.8" fill="currentColor" stroke="none"/></svg></span>
       <h1>Nodal Plotter</h1><span class="sub">IPR · TPR · operating point</span>
     </div>
-    <div id="mode" class="seg" role="radiogroup" aria-label="Well type">
+    <div id="mode" class="seg" role="radiogroup" aria-label="Well type" hidden>
       <button type="button" role="radio" data-mode="oil">Oil</button>
       <button type="button" role="radio" data-mode="gas">Gas</button>
     </div>
@@ -1263,10 +1264,7 @@ var META = (function () {
       f: ['pr', 'T', 'gg', 'k', 'h', 're', 'rw', 'S', 'D'] }
   };
   var IPR_GROUPS = {
-    oil: [{ g: 'Single-phase oil, pwf above pb', m: ['pi', 'darcy_pss', 'darcy_ss', 'darcy_tr', 'darcy_ca', 'joshi'] },
-      { g: 'Two-phase oil, pwf below pb', m: ['vogel', 'genvogel', 'standing', 'fetkovich'] },
-      { g: 'Future and layered', m: ['future_vogel', 'future_fet', 'composite'] },
-      { g: 'Your data', m: ['manual_ipr'] }],
+    oil: [{ g: "Vogel's formulas", m: ['vogel', 'genvogel'] }],
     gas: [{ g: 'Gas well', m: ['gas_bp', 'gas_pss'] }, { g: 'Your data', m: ['manual_ipr'] }]
   };
 
@@ -1346,6 +1344,7 @@ var META = (function () {
     { id: 'ex37', chk: { k: 'AOF', v: 844 }, label: 'Ex. 3.7: Future IPR, Fetkovich', mode: 'oil', m: 'future_fet', ipr: { pi: 2000, Ji: 0.0005, pe: 1500 }, tm: [], tpr: o(oilW, {}), book: 'AOF = 844 stb/d at p̄e = 1,500 psia' }
   ];
 
+  EX = EX.filter(function (e) { return e.m === 'vogel' || e.m === 'genvogel'; });
   var IPR_DEF = o(resv, { pr: 3000, pb: 2000, J: 1, qmax: 2000, q1: 500, pwf1: 2000, q2: 800, pwf2: 1000, phi: 0.19, ct: 0.0000129, t: 720, A: 640, CA: 31.6,
     kH: 10, kv: 2, Lh: 2000, reH: 2000, FE: 0.7, feSrc: 'fe', C: 0.0001, n: 1, Jp: 1.01, pp: 2250, pf: 1800, kro_p: 0.815, mu_p: 3.11, Bo_p: 1.173, kro_f: 0.685, mu_f: 3.59, Bo_f: 1.15,
     Ji: 0.0005, pi: 2000, pe: 1500, T: 200, gg: 0.71, D: 0,
@@ -1591,6 +1590,7 @@ var Plot = (function () {
   var state0 = { mode: 'oil', tab: 'ipr', modes: { oil: freshMode('oil'), gas: freshMode('gas') }, sens: { on: false, key: { oil: 'd', gas: 'd' }, vals: {} }, pins: [], tbl: { by: 'rate', n: 11 }, calc: { pwf: '', q: '' }, hidden: {} };
   var state = state0; try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.v === 1) { state = saved.s; } } catch (e) { }
   ['oil', 'gas'].forEach(function (md) { var Mm = state.modes && state.modes[md]; if (!Mm) return; Mm.tm = (Mm.tm || []).filter(function (t) { return t !== 'manual' && META.TPRM[t]; }); Mm.tpts = Mm.tpts || []; if (!state.v10) Mm.tpts = [{}, {}, {}, {}, {}]; for (var k in META.IPR) { var s = META.IPR[k].src; if (s && !s.some(function (x) { return x.id === Mm.src[k]; })) Mm.src[k] = s[0].id; } });
+  state.mode = 'oil'; if (['vogel', 'genvogel'].indexOf(state.modes.oil.m) < 0) state.modes.oil.m = 'genvogel';
   state.v10 = 1; state.pins = []; state.ui = state.ui || {}; state.ui.ipList = false; if (state.tab === 'res' || !state.tab) state.tab = 'ipr';
   var saveT;
   function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, s: state })); } catch (e) { } }, 400); }
