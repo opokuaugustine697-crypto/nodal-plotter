@@ -1,6 +1,6 @@
 // Offline cache: the app files are cached on install; MathJax and fonts are cached the first time they load.
-var V = 'nodal-plotter-v4';
-var CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png'];
+var V = 'nodal-plotter-v5';
+var CORE = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png', './apple-touch-icon.png', './fonts/inter.woff2', './fonts/jakarta.woff2'];
 var MJ = 'https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js';
 self.addEventListener('install', function (e) {
   e.waitUntil(caches.open(V).then(function (c) { return c.addAll(CORE).then(function () { return c.add(new Request(MJ, { mode: 'cors' })).catch(function () { }); }); }).then(function () { return self.skipWaiting(); }));

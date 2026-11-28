@@ -14,8 +14,12 @@
 <meta name="apple-mobile-web-app-title" content="Nodal Plotter">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="fonts/jakarta.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900; font-display: swap; src: url(fonts/inter.woff2) format('woff2'); }
+@font-face { font-family: 'Plus Jakarta Sans'; font-style: normal; font-weight: 200 800; font-display: swap; src: url(fonts/jakarta.woff2) format('woff2'); }
+</style>
 <script>
 window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }, options: { enableMenu: false },
   startup: { typeset: false, ready: function () { MathJax.startup.defaultReady(); MathJax.startup.promise.then(function () { window.__mjReady && window.__mjReady(); }); } } };
@@ -33,7 +37,7 @@ window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }
   --warn: #8a5300; --warn-bg: #fff4de; --bad: #c0392b; --good: #0f7a2a; --good-bg: #e3f4e7;
   --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
   --shadow-lg: 0 12px 32px rgba(16, 24, 40, .16);
-  --f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --f-body: 'Inter', 'Inter Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; --f-head: 'Plus Jakarta Sans', 'Plus Jakarta Sans Variable', 'Inter', system-ui, sans-serif; --f-mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --r: 14px; --r-sm: 10px; --tap: 44px;
 }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
@@ -58,7 +62,7 @@ window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html { -webkit-text-size-adjust: 100%; }
-body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; margin: 0;
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.55; letter-spacing: -0.006em; font-feature-settings: 'cv05', 'cv08'; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; text-rendering: optimizeLegibility; margin: 0;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); -webkit-tap-highlight-color: transparent; }
 @media (min-width: 1000px) { body { padding-bottom: 48px; } }
 button, input, select, textarea { font: inherit; color: inherit; }
@@ -344,6 +348,26 @@ table.data th:first-child { background: var(--panel2); z-index: 1; }
 .mbox textarea { width: 100%; font-family: var(--f-mono); font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
 .mhead { display: flex; justify-content: space-between; align-items: center; }
 footer.note { color: var(--muted); font-size: 12.5px; margin: 22px auto 0; max-width: 900px; line-height: 1.55; }
+/* type scale: Plus Jakarta Sans for headings and big numbers, Inter for everything else (tabular figures on) */
+.brand h1, .phead h2, .sel-n, .op-v b, .plothead h3, .kv b, .mini-v, #tip .tip-h strong, details.tblcard summary > span:first-child, .mhead strong { font-family: var(--f-head); }
+.brand h1 { font-size: 18px; font-weight: 800; letter-spacing: -0.02em; }
+.phead h2 { font-size: 24px; font-weight: 800; letter-spacing: -0.025em; line-height: 1.15; }
+.phead p { font-size: 14.5px; line-height: 1.5; }
+.kicker { font-size: 11.5px; letter-spacing: .1em; font-weight: 700; }
+h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
+.sel-n { font-size: 18px; font-weight: 750; letter-spacing: -0.015em; }
+.sel-t, .op-note, #tip p { line-height: 1.55; }
+.op-v b { font-size: 32px; font-weight: 800; letter-spacing: -0.03em; }
+.op.compact .op-v b { font-size: 24px; }
+.mini-v { font-weight: 750; letter-spacing: -0.01em; }
+.kv b { font-weight: 750; font-size: 18px; letter-spacing: -0.01em; }
+.plothead h3 { font-size: 16.5px; font-weight: 750; letter-spacing: -0.015em; }
+.fld .lab { font-weight: 550; letter-spacing: -0.003em; }
+.mn { font-weight: 520; }
+.btn { font-weight: 600; letter-spacing: -0.005em; }
+.step { letter-spacing: -0.005em; }
+.sel-eq, .me, #tip .tip-eq { font-family: var(--f-body); font-weight: 500; font-size: 12px; letter-spacing: 0; }
+.math { font-family: var(--f-body); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -1339,8 +1363,8 @@ var Plot = (function () {
     var col = o.colors;
     c.fillStyle = col.bg; c.fillRect(0, 0, W, H);
     var small = W < 480;
-    var font = o.font || 'IBM Plex Sans, system-ui, sans-serif', mono = o.mono || 'IBM Plex Mono, ui-monospace, monospace';
-    var top = spec.title ? 50 : 14, left = small ? 54 : 64, right = small ? 22 : 26, bottom = small ? 46 : 52;
+    var font = o.font || 'Inter, system-ui, sans-serif', mono = o.mono || 'IBM Plex Mono, ui-monospace, monospace';
+    var top = spec.title ? 50 : 14, left = small ? 62 : 72, right = small ? 22 : 26, bottom = small ? 46 : 52;
     var pw = W - left - right, ph = H - top - bottom;
     var xmax = 0, ymax = 0;
     spec.series.forEach(function (s) { if (s.hidden) return; s.pts.forEach(function (p) { if (isFinite(p.x) && isFinite(p.y)) { xmax = Math.max(xmax, p.x); ymax = Math.max(ymax, p.y); } }); });
@@ -1886,7 +1910,7 @@ var Plot = (function () {
     if (!w) return;
     var h = wide ? Math.max(320, Math.min(540, Math.round(w * 0.62), window.innerHeight - 450)) : Math.max(280, Math.min(480, Math.round(w * 0.86)));
     cv.style.width = w + 'px'; cv.style.height = h + 'px';
-    geom = Plot.draw(cv, chartSpec(), { w: w, h: h, dpr: window.devicePixelRatio || 1, colors: colors(), font: 'IBM Plex Sans, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'IBM Plex Sans, system-ui, sans-serif' });
+    geom = Plot.draw(cv, chartSpec(), { w: w, h: h, dpr: window.devicePixelRatio || 1, colors: colors(), font: 'Inter, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'Plus Jakarta Sans, Inter, system-ui, sans-serif' });
   }
   function renderLegend() {
     var lg = $('#legend'); lg.innerHTML = '';
@@ -2067,10 +2091,10 @@ var Plot = (function () {
     spec.title = 'IPR and TPR' + (last.useSens ? ' sensitivity' : '');
     spec.subtitle = st.length && !last.useSens ? 'Operating point: ' + st.map(function (o) { return f0(o.q) + ' ' + rateUnit() + ' at ' + f0(o.p) + ' psia (' + META.TPRM[o.model].name + ')'; }).join('; ') : META.IPR[M.m].name;
     var col = colors();
-    var g = Plot.draw(c, spec, { w: 1200, h: 760, dpr: 2, colors: col, font: 'IBM Plex Sans, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'IBM Plex Sans, system-ui, sans-serif' });
+    var g = Plot.draw(c, spec, { w: 1200, h: 760, dpr: 2, colors: col, font: 'Inter, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'Plus Jakarta Sans, Inter, system-ui, sans-serif' });
     // legend
     var x = g.left + 12, y = g.top + 12, ctx = c.getContext('2d');
-    ctx.font = '12px IBM Plex Sans, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.font = '12px Inter, system-ui, sans-serif'; ctx.textBaseline = 'middle';
     var items = last.series.filter(function (s) { return !s.hidden; }), seen = {};
     var lw = 0; items.forEach(function (s) { lw = Math.max(lw, ctx.measureText(s.name).width); });
     var uniq = items.filter(function (s) { if (seen[s.name]) return false; seen[s.name] = 1; return true; }).slice(0, 12);
@@ -2179,6 +2203,7 @@ var Plot = (function () {
     compute();
   }
   setMode(state.mode);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(); });
   setTab(state.tab || 'ipr');
 })();
 
