@@ -398,6 +398,8 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 #exsel { margin-top: 4px; }
 #sec-pi .sec-h, #sec-pts .sec-h, #sec-tpr .sec-h { flex-direction: column; align-items: flex-start; gap: 2px; }
 #ptsgrid .grid input { min-width: 0; }
+table.ptab td.qout { padding: 0 12px; font-weight: 600; font-variant-numeric: tabular-nums; background: var(--panel2); color: var(--ink); min-width: 80px; }
+table.ptab td.qout.bad { color: var(--muted); font-weight: 400; font-size: 13px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
 /* ===== one-screen layout ===== */
@@ -526,7 +528,7 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
       </div>
 
       <div class="card sec" id="sec-pts">
-        <div class="sec-h"><h2><span class="num">3</span>Your pwf and q points</h2><span class="tag">plotted as you type</span></div>
+        <div class="sec-h"><h2><span class="num">3</span>Flow rate at each pwf</h2><span class="tag">type pwf, q is calculated and plotted</span></div>
         <div id="ptsgrid" class="stack"></div>
       </div>
 
@@ -1760,12 +1762,42 @@ var Plot = (function () {
     box.appendChild(el('div', { id: 'iprinfo', class: 'info' }));
   }
 
+  function tabRows(M) { if (!M.tab || !M.tab.length) M.tab = [{}, {}, {}, {}, {}]; return M.tab; }
+  function tabOk(M) { return tabRows(M).filter(function (r) { return r.p !== '' && r.p !== undefined && isFinite(num(r.p)); }); }
   function renderPts() {
-    var box = $('#ptsgrid'); box.innerHTML = '';
-    box.appendChild(grid([{ k: 'p', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], cur().tpts, function () { renderTprPtsNote(); schedule(); }, 'g-tpts-' + state.mode));
-    box.appendChild(el('p', { id: 'ptsnote', class: 'hint' })); renderTprPtsNote();
+    var M = cur(), rows = tabRows(M), box = $('#ptsgrid'); box.innerHTML = '';
+    var tb = el('table', { class: 'grid ptab' });
+    tb.appendChild(el('thead', {}, [el('tr', {}, [el('th', { class: 'rn', text: '#' }), el('th', { text: 'pwf (psia)' }), el('th', { text: 'q (' + rateUnit() + ')' }), el('th', { class: 'act' })])]));
+    var body = el('tbody');
+    rows.forEach(function (r, i) {
+      var inp = el('input', { type: 'text', inputmode: 'decimal', id: 'ptab-' + i, value: r.p === undefined ? '' : r.p, 'aria-label': 'pwf row ' + (i + 1), placeholder: i === 0 ? 'e.g. 2000' : '' });
+      inp.addEventListener('input', function () { r.p = inp.value === '' ? '' : num(inp.value); fillQ(); save(); schedule(); });
+      inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); if (i === rows.length - 1) { rows.push({}); renderPts(); } var n = $('#ptab-' + (i + 1)); n && n.focus(); } });
+      var tr = el('tr', {}, [el('td', { class: 'rn', text: String(i + 1) }), el('td', {}, [inp]), el('td', { class: 'qout', id: 'ptq-' + i }),
+        el('td', { class: 'act' }, [el('button', { type: 'button', class: 'icon', 'aria-label': 'Delete row ' + (i + 1), text: '×', onclick: function () { rows.splice(i, 1); renderPts(); save(); schedule(); } })])]);
+      body.appendChild(tr);
+    });
+    tb.appendChild(body);
+    box.appendChild(el('div', { class: 'grid-wrap' }, [el('div', { class: 'grid-scroll' }, [tb]), el('div', { class: 'grid-foot' }, [
+      el('button', { type: 'button', class: 'btn sm', text: '+ Add row', onclick: function () { rows.push({}); renderPts(); var n = $('#ptab-' + (rows.length - 1)); n && n.focus(); } }),
+      el('button', { type: 'button', class: 'btn sm ghost', text: 'Clear', onclick: function () { M.tab = [{}, {}, {}, {}, {}]; renderPts(); save(); schedule(); } })])]));
+    box.appendChild(el('p', { id: 'ptsnote', class: 'hint' }));
+    fillQ();
   }
-  function renderTprPtsNote() { var n = ptsOk(cur()).length, p = $('#ptsnote'); if (p) p.textContent = n >= 2 ? n + ' points on the graph. Where this line crosses the IPR is the operating point.' : n === 1 ? '1 point on the graph. Add one more to draw the line.' : 'Nothing typed yet.'; }
+  function fillQ() {
+    var M = cur(), ipr = last && last.ipr, rows = tabRows(M), n = 0;
+    rows.forEach(function (r, i) {
+      var c = $('#ptq-' + i); if (!c) return;
+      var p = num(r.p);
+      if (r.p === '' || r.p === undefined || !isFinite(p)) { c.textContent = ''; c.className = 'qout'; return; }
+      var hi = ipr ? (ipr.prPlot || ipr.pr) : NaN;
+      if (!ipr) { c.textContent = '–'; c.className = 'qout'; return; }
+      if (p < 0 || (isFinite(hi) && p > hi)) { c.textContent = 'above p̄'; c.className = 'qout bad'; if (p < 0) c.textContent = 'below 0'; return; }
+      var q = ipr.q(p); c.textContent = isFinite(q) ? f0(q) : '–'; c.className = 'qout'; n++;
+    });
+    var note = $('#ptsnote');
+    if (note) note.textContent = n ? n + ' point' + (n === 1 ? '' : 's') + ' on the IPR curve. q comes from ' + META.IPR[M.m].name + '.' : 'Type a pwf and q is calculated from the formula in step 1.';
+  }
 
   /* ---------- TPR panel ---------- */
   function renderTprList() {
@@ -1787,7 +1819,7 @@ var Plot = (function () {
   }
   function renderTprForm() {
     var M = cur(), box = $('#tprform'); box.innerHTML = '';
-    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Optional. Tick a correlation to have the app calculate the tubing curve for you.' })); return; }
+    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Tick a correlation to draw the tubing curve and find the operating point.' })); return; }
     M.tm.forEach(function (id, i) {
       var meta = META.TPRM[id], h = el('div', { class: 'sel-h' }, [el('span', { class: 'sw' }), el('span', { class: 'sel-n', text: meta.name }), el('span', { class: 'sel-eq', text: meta.eq })]);
       h.firstChild.style.background = colorFor(i);
@@ -1839,7 +1871,7 @@ var Plot = (function () {
       el('label', { class: 'fld', for: 'sens-vals' }, [el('span', { class: 'lab' }, ['Values', el('em', { text: 'comma separated' })]), vals])]));
     var prim = tms(cur())[0];
     box.appendChild(el('p', { class: 'hint', text: 'While this section is open, the graph draws one curve for each value. Close it to go back to a single curve.' }));
-    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses ' + (prim === 'manual' ? 'your pwf and q points' : META.TPRM[prim].name) + ' for the tubing.' : 'Enter pwf and q points in step 3 to see operating points.' }));
+    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses ' + (prim === 'manual' ? 'your pwf and q points' : META.TPRM[prim].name) + ' for the tubing.' : 'Tick a tubing correlation to see operating points.' }));
     box.appendChild(el('div', { id: 'senstbl' }));
   }
   /* ---------- compute ---------- */
@@ -1849,7 +1881,8 @@ var Plot = (function () {
     return { bg: g('--panel'), ink: g('--ink'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), ipr: g('--ipr'), op: g('--op'), calc: g('--calc'),
       t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin') };
   }
-  function ptsOk(M) { return M.tpts.filter(function (t) { return isFinite(num(t.q)) && isFinite(num(t.p)) && t.q !== '' && t.p !== ''; }); }
+  function ptsOk(M) { return []; }
+  function ptsOkOld(M) { return M.tpts.filter(function (t) { return isFinite(num(t.q)) && isFinite(num(t.p)) && t.q !== '' && t.p !== ''; }); }
   function tms(M) { return (ptsOk(M).length >= 2 ? ['manual'] : []).concat(M.tm.filter(function (t) { return t !== 'manual'; })); }
   function view() { var v = state.view || 'both'; return v === 'ipr' || v === 'tpr' ? v : 'both'; }
   function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
@@ -1928,7 +1961,8 @@ var Plot = (function () {
       }
       if (M.m === 'fetkovich' && M.src.fetkovich === 'two' || M.m === 'gas_bp' && M.src.gas_bp === 'two') series.push({ name: 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }, { x: M.ipr.q2, y: M.ipr.pwf2 }] });
       if ((M.src[M.m] === 'test') && M.ipr.q1 > 0) series.push({ name: 'Test point', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }] });
-      var one = ptsOk(M); if (one.length === 1) series.push({ name: 'Your point', color: C.t[0], dots: true, width: 0.01, kind: 'tpr', pts: [{ x: num(one[0].q), y: num(one[0].p) }] });
+      var tp2 = tabOk(M).map(function (r) { var p = num(r.p); return { x: ipr.q(p), y: p }; }).filter(function (t) { return isFinite(t.x) && t.y >= 0 && t.y <= (ipr.prPlot || ipr.pr); });
+      if (tp2.length) series.push({ name: 'Your pwf values', color: C.ipr, dots: true, width: 0.01, ref: true, kind: 'ipr', pts: tp2 });
       tms(M).forEach(function (model, i) {
         var tf = E.tprFn(model, res.W), col = C.t[i % C.t.length];
         var pts = tprPts(tf, qHi, model, res.W);
@@ -1979,6 +2013,7 @@ var Plot = (function () {
     series.forEach(function (s) { s.hidden = !!state.hidden[s.name]; });
     calc.marks.forEach(function (m) { marks.push(m); });
     last = { series: series, marks: marks, ops: ops, ipr: ipr, xMin: xMin, qHi: qHi, sensRows: sensRows, sensKey: key, useSens: useSens };
+    fillQ();
     draw();
     renderView();
     renderLegend();
@@ -2055,15 +2090,15 @@ var Plot = (function () {
       var aofV = aofK ? inf[aofK] : last.ipr.q(0);
       box.appendChild(el('div', { class: 'op-h', text: 'Inflow only: ' + META.IPR[M.m].name }));
       box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
-      box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'Type at least two pwf and q points in step 3 to find where the well flows.' }));
-      if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Enter pwf and q points', onclick: function () { setTab('pts', true); } }));
-      mini.textContent = (V === 'ipr' ? 'IPR only' : 'Add pwf and q points') + ' · AOF ' + f0(aofV) + ' ' + U;
+      box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'Tick a tubing correlation below to find where the well flows.' }));
+      if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Choose a tubing correlation', onclick: function () { setTab('tpr', true); } }));
+      mini.textContent = (V === 'ipr' ? 'IPR only' : 'No TPR yet') + ' · AOF ' + f0(aofV) + ' ' + U;
       return;
     }
     if (V === 'tpr') {
       $('#book').hidden = true;
       box.appendChild(el('div', { class: 'op-h', text: 'Tubing only' }));
-      if (!TM.length && !last.useSens) box.appendChild(el('p', { class: 'op-note', text: 'No tubing curve yet. Type pwf and q points in step 3.' }));
+      if (!TM.length && !last.useSens) box.appendChild(el('p', { class: 'op-note', text: 'No tubing correlation is ticked yet. Pick one under Tubing correlation.' }));
       else box.appendChild(el('p', { class: 'op-note', text: 'Each curve is the bottom-hole pressure the tubing needs at each rate. Use the calculator below to read pwf at a rate, or the rate for a pwf.' }));
       mini.textContent = 'TPR only · ' + (last.useSens ? last.sensRows.length + ' values' : TM.length + ' curve' + (TM.length === 1 ? '' : 's'));
       return;
