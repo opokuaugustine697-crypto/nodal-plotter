@@ -1273,7 +1273,7 @@ var META = (function () {
       f: ['pr', 'T', 'gg', 'k', 'h', 're', 'rw', 'S', 'D'] }
   };
   var IPR_GROUPS = {
-    oil: [{ g: 'Single-phase oil (Darcy), pwf above pb', m: ['darcy_tr', 'darcy_ss', 'darcy_pss'] }, { g: "Two-phase oil (Vogel's formulas)", m: ['vogel', 'genvogel'] }],
+    oil: [{ g: 'Single-phase oil (Darcy), pwf above pb', m: ['darcy_tr', 'darcy_ss', 'darcy_pss'] }, { g: "Two-phase oil (Vogel's formulas)", m: ['vogel', 'genvogel', 'future_vogel'] }],
     gas: [{ g: 'Gas well', m: ['gas_bp', 'gas_pss'] }, { g: 'Your data', m: ['manual_ipr'] }]
   };
 
@@ -1354,7 +1354,7 @@ var META = (function () {
     { id: 'ex37', chk: { k: 'AOF', v: 844 }, label: 'Ex. 3.7: Future IPR, Fetkovich', mode: 'oil', m: 'future_fet', ipr: { pi: 2000, Ji: 0.0005, pe: 1500 }, tm: [], tpr: o(oilW, {}), book: 'AOF = 844 stb/d at p̄e = 1,500 psia' }
   ];
 
-  EX = EX.filter(function (e) { return /^(vogel|genvogel|darcy_tr|darcy_ss|darcy_pss)$/.test(e.m); });
+  EX = EX.filter(function (e) { return /^(vogel|genvogel|future_vogel|darcy_tr|darcy_ss|darcy_pss)$/.test(e.m); });
   var IPR_DEF = o(resv, { pr: 3000, pb: 2000, J: 1, qmax: 2000, q1: 500, pwf1: 2000, q2: 800, pwf2: 1000, phi: 0.19, ct: 0.0000129, t: 720, A: 640, CA: 31.6,
     kH: 10, kv: 2, Lh: 2000, reH: 2000, FE: 0.7, feSrc: 'fe', C: 0.0001, n: 1, Jp: 1.01, pp: 2250, pf: 1800, kro_p: 0.815, mu_p: 3.11, Bo_p: 1.173, kro_f: 0.685, mu_f: 3.59, Bo_f: 1.15,
     Ji: 0.0005, pi: 2000, pe: 1500, T: 200, gg: 0.71, D: 0,
@@ -1600,7 +1600,7 @@ var Plot = (function () {
   var state0 = { mode: 'oil', tab: 'ipr', modes: { oil: freshMode('oil'), gas: freshMode('gas') }, sens: { on: false, key: { oil: 'd', gas: 'd' }, vals: {} }, pins: [], tbl: { by: 'rate', n: 11 }, calc: { pwf: '', q: '' }, hidden: {} };
   var state = state0; try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.v === 1) { state = saved.s; } } catch (e) { }
   ['oil', 'gas'].forEach(function (md) { var Mm = state.modes && state.modes[md]; if (!Mm) return; Mm.tm = (Mm.tm || []).filter(function (t) { return t !== 'manual' && META.TPRM[t]; }); Mm.tpts = Mm.tpts || []; if (!state.v10) Mm.tpts = [{}, {}, {}, {}, {}]; for (var k in META.IPR) { var s = META.IPR[k].src; if (s && !s.some(function (x) { return x.id === Mm.src[k]; })) Mm.src[k] = s[0].id; } });
-  state.mode = 'oil'; if (['vogel', 'genvogel', 'darcy_tr', 'darcy_ss', 'darcy_pss'].indexOf(state.modes.oil.m) < 0) state.modes.oil.m = 'genvogel';
+  state.mode = 'oil'; if (['vogel', 'genvogel', 'future_vogel', 'darcy_tr', 'darcy_ss', 'darcy_pss'].indexOf(state.modes.oil.m) < 0) state.modes.oil.m = 'genvogel';
   state.v10 = 1; state.pins = []; state.ui = state.ui || {}; state.ui.ipList = false; if (state.tab === 'res' || !state.tab) state.tab = 'ipr';
   var saveT;
   function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, s: state })); } catch (e) { } }, 400); }
