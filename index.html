@@ -1736,9 +1736,6 @@ var Plot = (function () {
   function renderCompare() {
     var box = $('#cmpform'); box.innerHTML = '';
     var S = state.sens, list = META.SENS[state.mode], key = S.key[state.mode];
-    var sw = el('input', { type: 'checkbox', id: 'sens-on' }); sw.checked = !!S.on;
-    sw.addEventListener('change', function () { S.on = sw.checked; save(); schedule(); });
-    box.appendChild(el('label', { class: 'toggle', for: 'sens-on' }, [sw, el('span', { text: 'Show several curves for different values' })]));
     var sel = el('select', { id: 'sens-key' }, list.map(function (r) { return el('option', { value: r[0], text: r[1] }); }));
     sel.value = key;
     sel.addEventListener('change', function () { S.key[state.mode] = sel.value; renderCompare(); save(); schedule(); });
@@ -1750,6 +1747,7 @@ var Plot = (function () {
       el('label', { class: 'fld', for: 'sens-key' }, [el('span', { class: 'lab', text: 'Change this input' }), sel]),
       el('label', { class: 'fld', for: 'sens-vals' }, [el('span', { class: 'lab' }, ['Values', el('em', { text: 'comma separated' })]), vals])]));
     var prim = cur().tm[0];
+    box.appendChild(el('p', { class: 'hint', text: 'While you are on this step, the graph draws one curve for each value. Go back to Inflow or Outflow for the single curve.' }));
     box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses the first ticked correlation: ' + META.TPRM[prim].name + '.' : 'Tick a TPR correlation to see operating points.' }));
     box.appendChild(el('div', { id: 'senstbl' }));
   }
@@ -1809,7 +1807,7 @@ var Plot = (function () {
       info.innerHTML = '';
       for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
     }
-    var S = state.sens, key = S.key[state.mode], useSens = S.on;
+    var S = state.sens, key = S.key[state.mode], useSens = state.lastLeft === 'cmp';
     var sensVals = [];
     if (useSens) sensVals = (S.vals[state.mode + ':' + key] || '').split(/[,;\s]+/).map(num).filter(isFinite).slice(0, 6);
     if (!sensVals.length) useSens = false;
@@ -2124,7 +2122,9 @@ var Plot = (function () {
   function setTab(t, jump) {
     var wide = window.innerWidth >= 1000;
     if (t === 'res' && wide) t = state.lastLeft || 'ipr';
+    var wasCmp = state.lastLeft === 'cmp';
     state.tab = t; if (t !== 'res') state.lastLeft = t; save();
+    if (wasCmp !== (state.lastLeft === 'cmp')) schedule();
     document.body.setAttribute('data-tab', t);
     var leftT = t === 'res' ? (state.lastLeft || 'ipr') : t;
     $$('.step').forEach(function (b) { var on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
