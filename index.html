@@ -392,6 +392,8 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
   .iconbtn { width: 40px; height: 40px; border-radius: 11px; }
   #mode button { padding-inline: 10px; }
 }
+#view { margin: 0 4px; }
+#view button { font-size: 13.5px; padding-inline: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -488,9 +490,10 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 
       <div class="card plotcard">
         <div class="plothead">
-          <h3>IPR and TPR curves</h3>
+          <h3 id="plot-title">IPR and TPR curves</h3>
           <button type="button" class="btn sm" id="btn-png"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg>PNG</button>
         </div>
+        <div id="view" class="seg" role="radiogroup" aria-label="Curves to show"><button type="button" role="radio" data-v="both">IPR + TPR</button><button type="button" role="radio" data-v="ipr">IPR only</button><button type="button" role="radio" data-v="tpr">TPR only</button></div>
         <div id="err" hidden></div>
         <div id="plotbox"><canvas id="plot" aria-label="Graph of flowing bottom-hole pressure against rate"></canvas><div id="vline" hidden></div><div id="hover" hidden></div></div>
         <div id="legend"></div>
@@ -1809,6 +1812,7 @@ var Plot = (function () {
     return { bg: g('--panel'), ink: g('--ink'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), ipr: g('--ipr'), op: g('--op'), calc: g('--calc'),
       t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin') };
   }
+  function view() { var v = state.view || 'both'; return v === 'ipr' || v === 'tpr' ? v : 'both'; }
   function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
   function scenario(ov) {
     var M = cur(), P = clone(M.ipr); P.src = M.src[M.m];
@@ -1913,12 +1917,20 @@ var Plot = (function () {
       p.series.forEach(function (s) { series.push({ name: p.label + ' · ' + s.name.replace(/^(IPR|TPR): /, '$1 '), color: C.pin, dash: [5, 4], width: 1.6, pts: s.pts, pinned: true }); });
       p.ops.forEach(function (o) { marks.push({ x: o.q, y: o.p, color: C.pin, r: 4.5 }); });
     });
-    series.forEach(function (s) { s.hidden = !!state.hidden[s.name]; });
-    // calculator marks
+    var V = view();
+    series.forEach(function (s) { s.g = s.kind || (/^TPR/.test(s.name) ? 'tpr' : 'ipr'); });
     var calc = calcCompute(ipr, series, C);
+    if (V !== 'both') {
+      series = series.filter(function (s) { return s.g === V; });
+      marks = [];
+      calc.rows = calc.rows.filter(function (r) { return r.head || r.g === V; });
+      calc.marks = calc.marks.filter(function (m) { return m.g === V; });
+    }
+    series.forEach(function (s) { s.hidden = !!state.hidden[s.name]; });
     calc.marks.forEach(function (m) { marks.push(m); });
     last = { series: series, marks: marks, ops: ops, ipr: ipr, xMin: xMin, qHi: qHi, sensRows: sensRows, sensKey: key, useSens: useSens };
     draw();
+    renderView();
     renderLegend();
     renderOps();
     renderCalcOut(calc);
@@ -1983,6 +1995,26 @@ var Plot = (function () {
     box.innerHTML = ''; mini.innerHTML = '';
     function stat(k, v, u) { return el('div', { class: 'op-v' }, [el('span', { class: 'op-k', text: k }), el('b', { text: v }), el('span', { class: 'op-u', text: u })]); }
     renderBook(); if (last.useSens) $('#book').hidden = true;
+    var V = view();
+    if (V === 'ipr') {
+      $('#book').hidden = true;
+      var inf = last.ipr.info || {}, aofK = null;
+      for (var k in inf) if (/AOF|qmax|q_max/i.test(k) && !aofK) aofK = k;
+      var aofV = aofK ? inf[aofK] : last.ipr.q(0);
+      box.appendChild(el('div', { class: 'op-h', text: 'Inflow only: ' + META.IPR[M.m].name }));
+      box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
+      box.appendChild(el('p', { class: 'op-note', text: 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' }));
+      mini.textContent = 'IPR only · AOF ' + f0(aofV) + ' ' + U;
+      return;
+    }
+    if (V === 'tpr') {
+      $('#book').hidden = true;
+      box.appendChild(el('div', { class: 'op-h', text: 'Tubing only' }));
+      if (!M.tm.length && !last.useSens) box.appendChild(el('p', { class: 'op-note', text: 'No tubing correlation is ticked yet. Pick one in the Outflow step.' }));
+      else box.appendChild(el('p', { class: 'op-note', text: 'Each curve is the bottom-hole pressure the tubing needs at each rate. Use the calculator below to read pwf at a rate, or the rate for a pwf.' }));
+      mini.textContent = 'TPR only · ' + (last.useSens ? last.sensRows.length + ' values' : M.tm.length + ' curve' + (M.tm.length === 1 ? '' : 's'));
+      return;
+    }
     if (last.useSens) {
       var Cc = colors(), lab = META.SENS[state.mode].filter(function (x) { return x[0] === last.sensKey; })[0][1].replace(/ \(.*\)/, '');
       box.appendChild(el('div', { class: 'op-h', text: 'Operating point for each ' + lab }));
@@ -2021,25 +2053,25 @@ var Plot = (function () {
     if (isFinite(cp)) {
       var qi = cp <= (ipr.prPlot || ipr.pr) && cp >= 0 ? ipr.q(cp) : NaN;
       out.rows.push({ head: 'At pwf = ' + f0(cp) + ' psia' });
-      out.rows.push({ name: 'IPR', color: C.ipr, val: isFinite(qi) ? f0(qi) + ' ' + rateUnit() : 'pwf is above p̄', note: '' });
-      if (isFinite(qi)) out.marks.push({ x: qi, y: cp, color: C.calc, r: 5, guide: true });
+      out.rows.push({ g: 'ipr', name: 'IPR', color: C.ipr, val: isFinite(qi) ? f0(qi) + ' ' + rateUnit() : 'pwf is above p̄', note: '' });
+      if (isFinite(qi)) out.marks.push({ g: 'ipr', x: qi, y: cp, color: C.calc, r: 5, guide: true });
       tprs.forEach(function (s) {
         var hi = Math.max(last ? last.qHi : 0, ipr.q(0)) * 1.6;
         var rs = s.model === 'manual' ? E.tprRatesAt(s.fn, cp, hi) : E.tprRatesAt(s.fn, cp, hi);
         var txt = rs.length ? rs.map(function (r) { return f0(r); }).join(' or ') + ' ' + rateUnit() : 'no rate gives this pwf';
-        out.rows.push({ name: s.name.replace('TPR: ', ''), color: s.color, val: txt, note: rs.length > 1 ? 'Two rates: the higher one is on the stable side.' : '' });
-        rs.forEach(function (r) { out.marks.push({ x: r, y: cp, color: C.calc, r: 5, guide: true }); });
+        out.rows.push({ g: 'tpr', name: s.name.replace('TPR: ', ''), color: s.color, val: txt, note: rs.length > 1 ? 'Two rates: the higher one is on the stable side.' : '' });
+        rs.forEach(function (r) { out.marks.push({ g: 'tpr', x: r, y: cp, color: C.calc, r: 5, guide: true }); });
       });
     }
     if (isFinite(cq)) {
       out.rows.push({ head: 'At q = ' + f0(cq) + ' ' + rateUnit() });
       var pi = E.iprPwf(ipr, cq);
-      out.rows.push({ name: 'IPR', color: C.ipr, val: isFinite(pi) ? f0(pi) + ' psia' : 'above the AOF', note: '' });
-      if (isFinite(pi)) out.marks.push({ x: cq, y: pi, color: C.calc, r: 5, guide: true });
+      out.rows.push({ g: 'ipr', name: 'IPR', color: C.ipr, val: isFinite(pi) ? f0(pi) + ' psia' : 'above the AOF', note: '' });
+      if (isFinite(pi)) out.marks.push({ g: 'ipr', x: cq, y: pi, color: C.calc, r: 5, guide: true });
       tprs.forEach(function (s) {
         var p = s.fn(cq);
-        out.rows.push({ name: s.name.replace('TPR: ', ''), color: s.color, val: isFinite(p) ? f0(p) + ' psia' : 'outside the data', note: '' });
-        if (isFinite(p)) out.marks.push({ x: cq, y: p, color: C.calc, r: 5, guide: true });
+        out.rows.push({ g: 'tpr', name: s.name.replace('TPR: ', ''), color: s.color, val: isFinite(p) ? f0(p) + ' psia' : 'outside the data', note: '' });
+        if (isFinite(p)) out.marks.push({ g: 'tpr', x: cq, y: p, color: C.calc, r: 5, guide: true });
       });
     }
     return out;
@@ -2078,6 +2110,12 @@ var Plot = (function () {
         tprS.forEach(function (s) { rr.push(q > 0 ? s.fn(q) : NaN); });
         rows.push(rr);
       }
+    }
+    var V = view();
+    if (V !== 'both') {
+      var keep = cols.map(function (_, i) { return i === 0 || (V === 'ipr' ? i === 1 : i > 1); });
+      cols = cols.filter(function (_, i) { return keep[i]; });
+      rows = rows.map(function (r) { return r.filter(function (_, i) { return keep[i]; }); });
     }
     return { cols: cols, rows: rows };
   }
@@ -2187,6 +2225,8 @@ var Plot = (function () {
   $$('.step').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tab, true); }); });
   $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.go, true); }); });
   $('#mini').addEventListener('click', function () { setTab('res', true); });
+  function renderView() { var v = view(); $$('#view button').forEach(function (b) { var on = b.dataset.v === v; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); }); $('#plot-title').textContent = v === 'ipr' ? 'IPR curve' : v === 'tpr' ? 'TPR curve' + ((cur().tm.length > 1 || last && last.useSens) ? 's' : '') : 'IPR and TPR curves'; }
+  $$('#view button').forEach(function (b) { b.addEventListener('click', function () { state.view = b.dataset.v; save(); renderView(); compute(); }); });
   var TH = 'nodal-plotter-theme', theme = 'auto', thBtn = $('#btn-theme');
   var ICON = {
     auto: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>',
@@ -2238,7 +2278,7 @@ var Plot = (function () {
       { k: 'Welcome', h: 'Find where your well will flow', p: 'This app draws the inflow (IPR) and tubing (TPR) curves and finds where they cross: the operating point. A book example is already loaded so you can see how it works.', t: null, tab: 'ipr' },
       { k: 'The steps', h: 'Work through three steps', p: wide ? 'Step 1: choose an inflow method. Step 2: choose a tubing correlation. The result and graph stay on the right. Compare is optional.' : 'Step 1 Inflow, Step 2 Outflow, Step 3 Result. Use the bar at the bottom, or the Next and Back buttons on each screen. Compare is optional.', t: '.steps', tab: 'ipr' },
       { k: 'Step 1', h: 'Pick a method and type your data', p: 'Try a book example, or tap Change method to pick an IPR equation. Tap the ? next to any method to see what it is and when to use it.', t: '#pane-ipr .card', tab: 'ipr' },
-      { k: 'Result', h: 'The answer updates as you type', p: wide ? 'The rate and bottom-hole pressure where the curves cross are shown here, above the graph.' : 'This strip always shows the answer. Tap it to see the graph.', t: wide ? '.hero' : '#mini', tab: 'ipr' },
+      { k: 'Result', h: 'The answer updates as you type', p: wide ? 'The rate and bottom-hole pressure where the curves cross are shown here. Above the graph you can switch between IPR + TPR, IPR only and TPR only.' : 'This strip always shows the answer. Tap it to see the graph, where you can switch between IPR + TPR, IPR only and TPR only.', t: wide ? '.hero' : '#mini', tab: 'ipr' },
       { k: 'Help', h: 'See this tour again any time', p: 'Tap the ? at the top. Your inputs are saved on this device.', t: '#btn-help', tab: null }
     ];
   }
