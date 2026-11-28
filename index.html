@@ -164,7 +164,6 @@ h4 { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; }
 .icon { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 9px; color: var(--muted); font-size: 20px; line-height: 1; }
 .icon:hover { background: var(--panel2); color: var(--ink); }
 .next { margin-top: 2px; }
-@media (min-width: 1000px) { .next.to-res { display: none; } }
 
 /* example bar */
 .exbar { display: flex; gap: 8px; align-items: stretch; }
@@ -368,6 +367,31 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 .step { letter-spacing: -0.005em; }
 .sel-eq, .me, #tip .tip-eq { font-family: var(--f-body); font-weight: 500; font-size: 12px; letter-spacing: 0; }
 .math { font-family: var(--f-body); }
+.navrow { display: flex; gap: 10px; }
+.navrow .next { flex: 1; } .navrow .back { flex: none; }
+.navrow.phone { margin-top: 2px; }
+@media (min-width: 1000px) { .phone { display: none !important; } }
+@media (max-width: 999px) { .desk { display: none !important; } }
+#pane-res-head p { margin: 2px 0 0; color: var(--muted); font-size: 14.5px; }
+/* first-run tour */
+#coach { position: fixed; inset: 0; z-index: 90; }
+#coach-spot { position: fixed; border-radius: 16px; box-shadow: 0 0 0 9999px rgba(8, 12, 16, .62); outline: 2px solid var(--accent); outline-offset: 2px; transition: all .25s ease; pointer-events: none; }
+#coach-card { position: fixed; left: 16px; right: 16px; max-width: 380px; margin: 0 auto; background: var(--panel); color: var(--ink); border-radius: 16px; padding: 16px 16px 12px; box-shadow: var(--shadow-lg); display: flex; flex-direction: column; gap: 8px; transition: top .25s ease; }
+@media (min-width: 700px) { #coach-card { right: auto; } }
+#coach-card .cc-k { font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+#coach-card h4 { margin: 0; font-family: var(--f-head); font-size: 18px; font-weight: 800; letter-spacing: -0.015em; }
+#coach-card p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.5; }
+#coach-card .cc-btns { display: flex; gap: 8px; justify-content: space-between; align-items: center; margin-top: 4px; }
+#coach-card .cc-dots { display: flex; gap: 5px; }
+#coach-card .cc-dots i { width: 7px; height: 7px; border-radius: 50%; background: var(--line); }
+#coach-card .cc-dots i.on { background: var(--accent); }
+@media (max-width: 420px) {
+  .appbar .wrap { gap: 6px; }
+  .brand { gap: 8px; } .logo { width: 30px; height: 30px; }
+  .brand h1 { font-size: 16px; }
+  .iconbtn { width: 40px; height: 40px; border-radius: 11px; }
+  #mode button { padding-inline: 10px; }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 
@@ -392,6 +416,7 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
       <button type="button" role="radio" data-mode="oil">Oil</button>
       <button type="button" role="radio" data-mode="gas">Gas</button>
     </div>
+    <button type="button" class="iconbtn" id="btn-help" aria-label="How to use this app" title="How to use this app"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="10" cy="10" r="7.5"/><path d="M7.8 7.6a2.3 2.3 0 0 1 4.4.9c0 1.6-2.2 1.9-2.2 3.3"/><circle cx="10" cy="14.6" r=".6" fill="currentColor"/></svg></button>
     <button type="button" class="iconbtn" id="btn-theme" aria-label="Theme"></button>
   </div>
 </header>
@@ -404,7 +429,7 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
     <button type="button" class="icon x" id="btn-install-x" aria-label="Not now">×</button>
   </div>
   <button type="button" id="mini" aria-label="Show the result">
-    <span class="mini-t"><span class="mini-l">Operating point</span><span class="mini-v" id="mini-v">–</span></span>
+    <span class="mini-t"><span class="mini-l">Your well will flow at</span><span class="mini-v" id="mini-v">–</span></span>
     <span class="mini-go">Graph <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></span>
   </button>
 
@@ -414,15 +439,15 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
       <button type="button" class="step" role="tab" data-tab="ipr"><span class="n">1</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5c2 9 7 13 16 14"/><path d="M4 20V4"/></svg>Inflow</button>
       <button type="button" class="step" role="tab" data-tab="tpr"><span class="n">2</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21V3h6v18"/><path d="M12 7v10"/></svg>Outflow <span id="tprcount" class="badge" hidden></span></button>
       <button type="button" class="step" role="tab" data-tab="res"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16h16"/><path d="M7 7c2 6 5 9 12 10"/><path d="M7 16c4-2 8-3 12-3"/></svg>Result</button>
-      <button type="button" class="step" role="tab" data-tab="cmp"><span class="n">3</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7c3 7 8 10 16 11"/><path d="M4 12c3 4 8 6 16 6" stroke-dasharray="2 3"/></svg>Compare</button>
+      <button type="button" class="step" role="tab" data-tab="cmp"><span class="n">+</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7c3 7 8 10 16 11"/><path d="M4 12c3 4 8 6 16 6" stroke-dasharray="2 3"/></svg>Compare</button>
     </nav>
     <section class="left">
 
       <div class="pane" id="pane-ipr">
-        <div class="phead"><span class="kicker">Step 1 · Inflow</span><h2>Reservoir inflow (IPR)</h2><p>Pick a method and enter the reservoir data.</p></div>
+        <div class="phead"><span class="kicker">Step 1 of 3 · Inflow</span><h2>What the reservoir can deliver</h2><p>Choose an inflow (IPR) method, then type in your reservoir data. Not sure? Start from a book example.</p></div>
         <div class="card">
           <div class="exbar">
-            <select id="exsel" aria-label="Load a book example"><option value="">Start from a book example…</option></select>
+            <select id="exsel" aria-label="Load a book example"><option value="">Try a book example…</option></select>
           </div>
           <div id="methods" class="stack"></div>
         </div>
@@ -430,11 +455,11 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
           <h3>Inputs</h3>
           <div id="iprform" class="stack"></div>
         </div>
-        <button type="button" class="btn primary block next" data-go="tpr">Next: outflow (TPR)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+        <div class="navrow"><button type="button" class="btn primary next" data-go="tpr">Next: tubing (step 2)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button></div>
       </div>
 
       <div class="pane" id="pane-tpr" hidden>
-        <div class="phead"><span class="kicker">Step 2 · Outflow</span><h2>Tubing performance (TPR)</h2><p>Tick one or more correlations. Each one draws its own curve.</p></div>
+        <div class="phead"><span class="kicker">Step 2 of 3 · Outflow</span><h2>What the tubing needs</h2><p>Tick a tubing (TPR) correlation, then check the well and fluid data. Tick more than one to compare them.</p></div>
         <div class="card">
           <div class="mlist" id="tprlist" aria-label="TPR correlations"></div>
         </div>
@@ -442,20 +467,20 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
           <h3>Well and fluid data</h3>
           <div id="tprform" class="stack"></div>
         </div>
-        <button type="button" class="btn primary block next to-res" data-go="res">See the result<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+        <div class="navrow"><button type="button" class="btn back" data-go="ipr"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>Back</button><button type="button" class="btn primary next phone" data-go="res">See the result (step 3)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button><button type="button" class="btn next desk" data-go="cmp">Compare values (optional)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button></div>
       </div>
 
       <div class="pane" id="pane-cmp" hidden>
-        <div class="phead"><span class="kicker">Step 3 · Compare</span><h2>Several curves</h2><p>Draw one curve for each value of an input, such as tubing size or wellhead pressure, and see how the operating point moves.</p></div>
+        <div class="phead"><span class="kicker">Optional · Compare</span><h2>What if I change one input?</h2><p>Pick an input, such as tubing size, and type a few values. The graph draws one curve for each value while you are on this step.</p></div>
         <div class="card">
           <div id="cmpform" class="stack"></div>
         </div>
-        <button type="button" class="btn primary block next to-res" data-go="res">See the graph<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+        <div class="navrow"><button type="button" class="btn back" data-go="tpr"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>Back</button><button type="button" class="btn primary next phone" data-go="res">See the graph<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button></div>
       </div>
     </section>
 
     <section class="right" id="pane-res">
-      <div class="phead" id="pane-res-head"><span class="kicker">Result</span><h2>Operating point</h2></div>
+      <div class="phead" id="pane-res-head"><span class="kicker">Step 3 of 3 · Result</span><h2>Where your well will flow</h2><p>The operating point is where the two curves cross: the rate the well produces and the bottom-hole pressure it flows at.</p></div>
       <div class="card hero">
         <div id="book" hidden></div>
         <div id="ops"></div>
@@ -474,12 +499,13 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
       <div class="card">
         <h3>Calculator</h3>
         <div class="calcin">
-          <label class="fld" for="calc-pwf"><span class="lab">pwf <em>psia</em></span><input type="number" step="any" inputmode="decimal" id="calc-pwf" placeholder="e.g. 2000"></label>
-          <label class="fld" for="calc-q"><span class="lab">Rate <em id="calc-q-unit">stb/d</em></span><input type="number" step="any" inputmode="decimal" id="calc-q" placeholder="e.g. 800"></label>
+          <label class="fld" for="calc-pwf"><span class="lab">Pressure, pwf <em>psia</em></span><input type="number" step="any" inputmode="decimal" id="calc-pwf" placeholder="e.g. 2000"></label>
+          <label class="fld" for="calc-q"><span class="lab">Flow rate, q <em id="calc-q-unit">stb/d</em></span><input type="number" step="any" inputmode="decimal" id="calc-q" placeholder="e.g. 800"></label>
         </div>
         <div id="calcout"></div>
       </div>
 
+      <div class="navrow phone"><button type="button" class="btn back" data-go="tpr"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3L5 8l5 5"/></svg>Back</button><button type="button" class="btn next" data-go="cmp">Compare values (optional)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button></div>
       <details class="card tblcard">
         <summary><span>Data table</span><span class="hint">Numbers behind the graph</span></summary>
         <div class="tblin">
@@ -493,6 +519,7 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
   </main>
   <footer class="note">Equations follow Guo, Lyons and Ghalambor, <i>Petroleum Production Engineering</i> (chapters 3, 4 and 6), the Heriot-Watt production notes and the multiphase flow correlation notes. z-factor: Hall–Yarborough; gas viscosity: Lee–Gonzalez–Eakin; Rs and Bo: Standing (Eq. 4.14–4.15). Pressures are absolute (psia). Your inputs are kept on this device.</footer>
 </div>
+<div id="coach" hidden role="dialog" aria-modal="true" aria-labelledby="coach-h"><div id="coach-spot"></div><div id="coach-card"><span class="cc-k" id="coach-k"></span><h4 id="coach-h"></h4><p id="coach-p"></p><div class="cc-btns"><button type="button" class="btn sm ghost" id="coach-skip">Skip tour</button><span class="cc-dots" id="coach-dots"></span><button type="button" class="btn sm primary" id="coach-next">Next</button></div></div></div>
 <div id="tip" role="tooltip" hidden></div>
 <div id="toast" role="status" hidden></div>
 <div id="modal" hidden><div class="mbox"><div class="mhead"><strong>Save</strong><button type="button" class="icon" id="modal-close" aria-label="Close">×</button></div><div id="modal-body"></div></div></div>
@@ -2202,9 +2229,53 @@ var Plot = (function () {
     $('#tbl-by').value = state.tbl.by;
     compute();
   }
+
+  /* ---------- first-run tour ---------- */
+  var TOUR = 'nodal-plotter-tour-done', tourI = 0;
+  function tourSteps() {
+    var wide = window.innerWidth >= 1000;
+    return [
+      { k: 'Welcome', h: 'Find where your well will flow', p: 'This app draws the inflow (IPR) and tubing (TPR) curves and finds where they cross: the operating point. A book example is already loaded so you can see how it works.', t: null, tab: 'ipr' },
+      { k: 'The steps', h: 'Work through three steps', p: wide ? 'Step 1: choose an inflow method. Step 2: choose a tubing correlation. The result and graph stay on the right. Compare is optional.' : 'Step 1 Inflow, Step 2 Outflow, Step 3 Result. Use the bar at the bottom, or the Next and Back buttons on each screen. Compare is optional.', t: '.steps', tab: 'ipr' },
+      { k: 'Step 1', h: 'Pick a method and type your data', p: 'Try a book example, or tap Change method to pick an IPR equation. Tap the ? next to any method to see what it is and when to use it.', t: '#pane-ipr .card', tab: 'ipr' },
+      { k: 'Result', h: 'The answer updates as you type', p: wide ? 'The rate and bottom-hole pressure where the curves cross are shown here, above the graph.' : 'This strip always shows the answer. Tap it to see the graph.', t: wide ? '.hero' : '#mini', tab: 'ipr' },
+      { k: 'Help', h: 'See this tour again any time', p: 'Tap the ? at the top. Your inputs are saved on this device.', t: '#btn-help', tab: null }
+    ];
+  }
+  function tourShow() {
+    var st = tourSteps(), s = st[tourI], box = $('#coach'), spot = $('#coach-spot'), card = $('#coach-card');
+    if (s.tab && state.tab !== s.tab && !(window.innerWidth >= 1000 && s.tab === 'res')) setTab(s.tab);
+    box.hidden = false;
+    $('#coach-k').textContent = s.k + ' · ' + (tourI + 1) + ' of ' + st.length; $('#coach-h').textContent = s.h; $('#coach-p').textContent = s.p;
+    $('#coach-next').textContent = tourI === st.length - 1 ? 'Start' : 'Next';
+    $('#coach-skip').style.visibility = tourI === st.length - 1 ? 'hidden' : '';
+    var dots = $('#coach-dots'); dots.innerHTML = ''; st.forEach(function (_, i) { dots.appendChild(el('i', { class: i === tourI ? 'on' : '' })); });
+    var t = s.t && $(s.t);
+    function place() {
+      var vh = window.innerHeight, ch = card.offsetHeight;
+      if (window.innerWidth >= 700) { card.style.margin = '0'; card.style.left = Math.max(16, (window.innerWidth - card.offsetWidth) / 2) + 'px'; }
+      if (!t) { spot.style.cssText = 'left:50%;top:40%;width:0;height:0;'; card.style.top = Math.max(16, (vh - ch) / 2) + 'px'; return; }
+      var r = t.getBoundingClientRect(), pad = 6;
+      spot.style.left = (r.left - pad) + 'px'; spot.style.top = (r.top - pad) + 'px'; spot.style.width = (r.width + pad * 2) + 'px'; spot.style.height = (r.height + pad * 2) + 'px';
+      if (window.innerWidth >= 700) { card.style.margin = '0'; card.style.left = Math.max(16, Math.min(r.left, window.innerWidth - card.offsetWidth - 16)) + 'px'; }
+      var below = r.bottom + 14, above = r.top - ch - 14;
+      card.style.top = (below + ch < vh - 8 ? below : above > 8 ? above : Math.max(8, vh - ch - 90)) + 'px';
+    }
+    if (t && t.getBoundingClientRect().top > window.innerHeight * 0.6 && getComputedStyle(t).position !== 'fixed') { t.scrollIntoView({ block: 'center' }); }
+    requestAnimationFrame(function () { requestAnimationFrame(place); });
+    $('#coach-next').focus({ preventScroll: true });
+  }
+  function tourEnd() { $('#coach').hidden = true; try { localStorage.setItem(TOUR, '1'); } catch (e) { } window.scrollTo(0, 0); }
+  $('#coach-next').addEventListener('click', function () { if (tourI >= tourSteps().length - 1) tourEnd(); else { tourI++; tourShow(); } });
+  $('#coach-skip').addEventListener('click', tourEnd);
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !$('#coach').hidden) tourEnd(); });
+  window.addEventListener('resize', function () { if (!$('#coach').hidden) tourShow(); });
+  $('#btn-help').addEventListener('click', function () { tourI = 0; tourShow(); });
   setMode(state.mode);
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { draw(); });
   setTab(state.tab || 'ipr');
+  var seen = false; try { seen = !!localStorage.getItem(TOUR); } catch (e) { }
+  if (!seen) setTimeout(function () { tourI = 0; tourShow(); }, 700);
 })();
 
 </script>
