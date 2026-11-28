@@ -30,6 +30,7 @@ window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }
 :root {
   color-scheme: light;
   --bg: #f3f4f6; --panel: #ffffff; --panel2: #f5f6f8; --sunk: #eef0f3; --ink: #16181d; --muted: #5d6470; --faint: #8a909a; --line: #e1e4e9;
+  --wb: #8a4fd1;
   --accent: #0b7268; --accent-ink: #ffffff; --accent-soft: #e2f2ef; --accent-line: #9fd3cb;
   --grid: #ebebeb; --axis: #c2c2c2;
   --ipr: #257de0; --op: #191919; --calc: #666666; --pin: #a6a6a6;
@@ -43,6 +44,7 @@ window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
   color-scheme: dark;
   --bg: #0c0d10; --panel: #17191d; --panel2: #1e2126; --sunk: #121418; --ink: #eceef1; --muted: #a0a7b1; --faint: #7b828c; --line: #2b2f36;
+  --wb: #a879ea;
   --accent: #3cc7b4; --accent-ink: #03201c; --accent-soft: #11302c; --accent-line: #1f5c54;
   --grid: #2a2c30; --axis: #474747;
   --ipr: #338ced; --op: #efefef; --calc: #9c9c9c; --pin: #5f6368;
@@ -52,6 +54,7 @@ window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #0c0d10; --panel: #17191d; --panel2: #1e2126; --sunk: #121418; --ink: #eceef1; --muted: #a0a7b1; --faint: #7b828c; --line: #2b2f36;
+  --wb: #a879ea;
   --accent: #3cc7b4; --accent-ink: #03201c; --accent-soft: #11302c; --accent-line: #1f5c54;
   --grid: #2a2c30; --axis: #474747;
   --ipr: #338ced; --op: #efefef; --calc: #9c9c9c; --pin: #5f6368;
@@ -396,6 +399,11 @@ h3 { font-size: 12px; font-weight: 650; letter-spacing: .08em; }
 #view button { font-size: 13.5px; padding-inline: 6px; }
 .sec-h h2 .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 14px; margin-right: 10px; vertical-align: 2px; }
 #exsel { margin-top: 4px; }
+h4.wellh { margin: 6px 0 -2px; font-size: 14px; color: var(--ipr); }
+h4.wellh.b { color: var(--wb); margin: 0; }
+.wellh-row { display: flex; align-items: center; justify-content: space-between; margin-top: 6px; }
+.kv.wb b { color: var(--wb); }
+table.ptab th.thb { color: var(--wb); }
 .sel-eq:empty, .tip-eq:empty, .me:empty { display: none; }
 #mode[hidden] { display: none !important; }
 #sec-pi .sec-h, #sec-pts .sec-h, #sec-tpr .sec-h { flex-direction: column; align-items: flex-start; gap: 2px; }
@@ -1755,16 +1763,32 @@ var Plot = (function () {
     var stx = TEX.s[M.m + ':' + sid];
     if (stx) box.appendChild(el('div', { class: 'eqbox sub' }, [el('span', { class: 'eq-cap', text: 'How the constants are found' }), math(stx, '', true)]));
     var fg = el('div', { class: 'fields' });
+    var twoWells = sid === 'test' && ['pi', 'vogel', 'genvogel'].indexOf(M.m) >= 0;
     fields.forEach(function (k) {
       var def = META.F[k];
       if (state.mode === 'gas' && k === 'qmax') def = ['AOF', 'rate'];
+      if (twoWells && k === 'q1') { box.appendChild(fg); box.appendChild(el('h4', { class: 'wellh', text: M.ipr.wellB ? 'Well A test' : 'Well test' })); fg = el('div', { class: 'fields' }); }
+      if (twoWells && M.ipr.wellB && k === 'q1') def = ['Well A test rate, q1', 'rate'];
+      if (twoWells && M.ipr.wellB && k === 'pwf1') def = ['Well A test pwf, pwf1', 'psia'];
       fg.appendChild(field(k, def, M.ipr, null));
     });
     box.appendChild(fg);
+    if (twoWells) {
+      if (M.ipr.wellB) {
+        if (M.ipr.q1b === undefined) { M.ipr.q1b = ''; M.ipr.pwf1b = ''; }
+        box.appendChild(el('div', { class: 'wellh-row' }, [el('h4', { class: 'wellh b', text: 'Well B test' }),
+          el('button', { type: 'button', class: 'btn sm ghost', text: 'Remove Well B', onclick: function () { M.ipr.wellB = false; dirty(); renderIprForm(); renderPts(); } })]));
+        box.appendChild(el('div', { class: 'fields' }, [field('q1b', ['Well B test rate, q1', 'rate'], M.ipr, null), field('pwf1b', ['Well B test pwf, pwf1', 'psia'], M.ipr, null)]));
+        box.appendChild(el('p', { class: 'hint', text: 'Both wells share p̄' + (M.m === 'genvogel' ? ' and pb' : '') + '. Each well gets its own J* and its own IPR curve on the graph.' }));
+      } else {
+        box.appendChild(el('button', { type: 'button', class: 'btn sm', text: '+ Add Well B', onclick: function () { M.ipr.wellB = true; dirty(); renderIprForm(); renderPts(); } }));
+      }
+    }
     if (table === 'pts') { box.appendChild(el('h4', { text: 'Test points' })); box.appendChild(grid([{ k: 'pwf', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], M.ipr.pts, schedule, 'g-pts-' + state.mode)); }
     if (table === 'ipts') { box.appendChild(el('h4', { text: 'IPR points' })); box.appendChild(grid([{ k: 'pwf', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], M.ipr.ipts, schedule, 'g-ipts-' + state.mode)); }
     if (table === 'layers') { box.appendChild(el('h4', { text: 'Layers (give J*, or a test rate and pressure)' })); box.appendChild(grid([{ k: 'p', label: 'p̄ (psia)' }, { k: 'pb', label: 'pb (psia)' }, { k: 'J', label: 'J* (stb/d/psi)' }, { k: 'q', label: 'Test q' }, { k: 'pwf', label: 'Test pwf' }], M.ipr.layers, schedule, 'g-lay')); }
     box.appendChild(el('div', { id: 'iprinfo', class: 'info' }));
+    if ($('#ptsgrid') && $('#ptsgrid').childNodes.length) renderPts();
   }
 
   function tabRows(M) { if (!M.tab || !M.tab.length) M.tab = [{}, {}, {}, {}, {}]; return M.tab; }
@@ -1772,14 +1796,14 @@ var Plot = (function () {
   function renderPts() {
     var M = cur(), rows = tabRows(M), box = $('#ptsgrid'); box.innerHTML = '';
     var tb = el('table', { class: 'grid ptab' });
-    tb.appendChild(el('thead', {}, [el('tr', {}, [el('th', { class: 'rn', text: '#' }), el('th', { text: 'pwf (psia)' }), el('th', { text: 'q (' + rateUnit() + ')' }), el('th', { class: 'act' })])]));
+    tb.appendChild(el('thead', {}, [el('tr', {}, [el('th', { class: 'rn', text: '#' }), el('th', { text: 'pwf (psia)' }), el('th', { text: (wellB() ? 'q A' : 'q') + ' (' + rateUnit() + ')' })].concat(wellB() ? [el('th', { class: 'thb', text: 'q B (' + rateUnit() + ')' })] : []).concat([el('th', { class: 'act' })]))]));
     var body = el('tbody');
     rows.forEach(function (r, i) {
       var inp = el('input', { type: 'text', inputmode: 'decimal', id: 'ptab-' + i, value: r.p === undefined ? '' : r.p, 'aria-label': 'pwf row ' + (i + 1), placeholder: i === 0 ? 'e.g. 2000' : '' });
       inp.addEventListener('input', function () { r.p = inp.value === '' ? '' : num(inp.value); fillQ(); save(); schedule(); });
       inp.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); if (i === rows.length - 1) { rows.push({}); renderPts(); } var n = $('#ptab-' + (i + 1)); n && n.focus(); } });
-      var tr = el('tr', {}, [el('td', { class: 'rn', text: String(i + 1) }), el('td', {}, [inp]), el('td', { class: 'qout', id: 'ptq-' + i }),
-        el('td', { class: 'act' }, [el('button', { type: 'button', class: 'icon', 'aria-label': 'Delete row ' + (i + 1), text: '×', onclick: function () { rows.splice(i, 1); renderPts(); save(); schedule(); } })])]);
+      var tr = el('tr', {}, [el('td', { class: 'rn', text: String(i + 1) }), el('td', {}, [inp]), el('td', { class: 'qout', id: 'ptq-' + i })].concat(wellB() ? [el('td', { class: 'qout', id: 'ptqb-' + i })] : []).concat([
+        el('td', { class: 'act' }, [el('button', { type: 'button', class: 'icon', 'aria-label': 'Delete row ' + (i + 1), text: '×', onclick: function () { rows.splice(i, 1); renderPts(); save(); schedule(); } })])]));
       body.appendChild(tr);
     });
     tb.appendChild(body);
@@ -1799,6 +1823,7 @@ var Plot = (function () {
       if (!ipr) { c.textContent = '–'; c.className = 'qout'; return; }
       if (p < 0 || (isFinite(hi) && p > hi)) { c.textContent = 'above p̄'; c.className = 'qout bad'; if (p < 0) c.textContent = 'below 0'; return; }
       var q = ipr.q(p); c.textContent = isFinite(q) ? f0(q) : '–'; c.className = 'qout'; n++;
+      var cb = $('#ptqb-' + i); if (cb) { var qb = last && last.iprB ? last.iprB.q(p) : NaN; cb.textContent = isFinite(qb) ? f0(qb) : '–'; }
     });
     var note = $('#ptsnote');
     if (note) note.textContent = n ? n + ' point' + (n === 1 ? '' : 's') + ' on the IPR curve. q comes from ' + META.IPR[M.m].name + '.' : 'Type a pwf and q is calculated from the formula in step 1.';
@@ -1884,11 +1909,17 @@ var Plot = (function () {
     var cs = getComputedStyle(document.documentElement);
     function g(n) { return cs.getPropertyValue(n).trim(); }
     return { bg: g('--panel'), ink: g('--ink'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), ipr: g('--ipr'), op: g('--op'), calc: g('--calc'),
-      t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin') };
+      t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin'), wb: g('--wb') };
   }
   function ptsOk(M) { return []; }
   function ptsOkOld(M) { return M.tpts.filter(function (t) { return isFinite(num(t.q)) && isFinite(num(t.p)) && t.q !== '' && t.p !== ''; }); }
   function tms(M) { return (ptsOk(M).length >= 2 ? ['manual'] : []).concat(M.tm.filter(function (t) { return t !== 'manual'; })); }
+  function wellB() { var M = cur(); return M.src[M.m] === 'test' && ['pi', 'vogel', 'genvogel'].indexOf(M.m) >= 0 && !!M.ipr.wellB; }
+  function iprB() {
+    var M = cur(), P = clone(M.ipr); P.src = 'test'; P.q1 = num(M.ipr.q1b); P.pwf1 = num(M.ipr.pwf1b);
+    if (!(P.q1 > 0) || !isFinite(P.pwf1)) return null;
+    try { var r = E.IPR[M.m](P); return r && isFinite(r.q(0)) && r.q(0) > 0 ? r : null; } catch (e) { return null; }
+  }
   function view() { var v = state.view || 'both'; return v === 'ipr' || v === 'tpr' ? v : 'both'; }
   function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
   function scenario(ov) {
@@ -1948,7 +1979,12 @@ var Plot = (function () {
     var info = $('#iprinfo');
     if (info) {
       info.innerHTML = '';
-      for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
+      var wbOn = wellB(), ib = wbOn ? iprB() : null;
+      for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: (wbOn ? 'Well A ' : '') + k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
+      if (wbOn) {
+        if (ib) for (var kb in ib.info) info.appendChild(el('div', { class: 'kv wb' }, [el('span', { text: 'Well B ' + kb.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ib.info[kb]) })]));
+        else info.appendChild(el('p', { class: 'hint', text: 'Enter the Well B test rate and pwf to draw its curve.' }));
+      }
       if (M.src[M.m] === 'res' && META.IPR[M.m].src && num(M.ipr.A) > 0) {
         info.insertBefore(el('div', { class: 'kv' }, [el('span', { text: 're from A (ft)' }), el('b', { text: f0(Math.sqrt(43560 * num(M.ipr.A) / Math.PI)) })]), info.firstChild);
         info.appendChild(el('p', { class: 'hint', text: 'J* uses the pseudo-steady-state formula with re = √(43,560 A / π). φ and ct are listed as in the book but only matter for transient flow.' }));
@@ -1970,9 +2006,17 @@ var Plot = (function () {
         if (tp && tp.length) series.push({ name: M.m === 'manual_ipr' ? 'Your IPR points' : 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: tp.map(function (t) { return { x: num(t.q), y: num(t.pwf) }; }) });
       }
       if (M.m === 'fetkovich' && M.src.fetkovich === 'two' || M.m === 'gas_bp' && M.src.gas_bp === 'two') series.push({ name: 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }, { x: M.ipr.q2, y: M.ipr.pwf2 }] });
-      if ((M.src[M.m] === 'test') && M.ipr.q1 > 0) series.push({ name: 'Test point', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }] });
+      var WB = wellB(), ipB = WB ? iprB() : null;
+      if (WB) series[0].name = 'IPR: Well A';
+      if ((M.src[M.m] === 'test') && M.ipr.q1 > 0) series.push({ name: WB ? 'Well A test point' : 'Test point', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }] });
+      if (ipB) {
+        series.push({ name: 'IPR: Well B', color: C.wb, width: 2.5, pts: E.iprCurve(ipB, 60).map(function (p) { return { x: p.q, y: p.p }; }), kind: 'ipr', fn: ipB });
+        series.push({ name: 'Well B test point', color: C.wb, dots: true, width: 0.01, ref: true, pts: [{ x: num(M.ipr.q1b), y: num(M.ipr.pwf1b) }] });
+        qHi = Math.max(qHi, ipB.q(0));
+      }
       var tp2 = tabOk(M).map(function (r) { var p = num(r.p); return { x: ipr.q(p), y: p }; }).filter(function (t) { return isFinite(t.x) && t.y >= 0 && t.y <= (ipr.prPlot || ipr.pr); });
       if (tp2.length) series.push({ name: 'Your pwf values', color: C.ipr, dots: true, width: 0.01, ref: true, kind: 'ipr', pts: tp2 });
+      if (ipB) { var tpB = tabOk(M).map(function (r) { var p = num(r.p); return { x: ipB.q(p), y: p }; }).filter(function (t) { return isFinite(t.x) && t.y >= 0 && t.y <= ipB.pr; }); if (tpB.length) series.push({ name: 'Your pwf values, Well B', color: C.wb, dots: true, width: 0.01, ref: true, kind: 'ipr', pts: tpB }); }
       tms(M).forEach(function (model, i) {
         var tf = E.tprFn(model, res.W), col = C.t[i % C.t.length];
         var pts = tprPts(tf, qHi, model, res.W);
@@ -2022,7 +2066,7 @@ var Plot = (function () {
     }
     series.forEach(function (s) { s.hidden = !!state.hidden[s.name]; });
     calc.marks.forEach(function (m) { marks.push(m); });
-    last = { series: series, marks: marks, ops: ops, ipr: ipr, xMin: xMin, qHi: qHi, sensRows: sensRows, sensKey: key, useSens: useSens };
+    last = { iprB: (!useSens && wellB()) ? iprB() : null, series: series, marks: marks, ops: ops, ipr: ipr, xMin: xMin, qHi: qHi, sensRows: sensRows, sensKey: key, useSens: useSens };
     fillQ();
     draw();
     renderView();
@@ -2099,10 +2143,11 @@ var Plot = (function () {
       for (var k in inf) if (/AOF|qmax|q_max/i.test(k) && !aofK) aofK = k;
       var aofV = aofK ? inf[aofK] : last.ipr.q(0);
       box.appendChild(el('div', { class: 'op-h', text: 'Inflow only: ' + META.IPR[M.m].name }));
-      box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
+      if (last.iprB) box.appendChild(el('div', { class: 'op-stats' }, [stat('Well A AOF', f0(aofV), U), stat('Well B AOF', f0(last.iprB.q(0)), U)]));
+      else box.appendChild(el('div', { class: 'op-stats' }, [stat(state.mode === 'oil' ? 'Max rate (AOF)' : 'Open-flow rate (AOF)', f0(aofV), U), stat('Reservoir pressure', f0(last.ipr.prPlot || last.ipr.pr), 'psia')]));
       box.appendChild(el('p', { class: 'op-note', text: V === 'ipr' ? 'Use the calculator below to read the rate at any bottom-hole pressure on this curve.' : 'Tick a tubing correlation below to find where the well flows.' }));
       if (V !== 'ipr') box.appendChild(el('button', { type: 'button', class: 'btn sm', text: 'Choose a tubing correlation', onclick: function () { setTab('tpr', true); } }));
-      mini.textContent = (V === 'ipr' ? 'IPR only' : 'No TPR yet') + ' · AOF ' + f0(aofV) + ' ' + U;
+      mini.textContent = (V === 'ipr' ? 'IPR only' : 'No TPR yet') + ' · AOF ' + f0(aofV) + (last.iprB ? ' / ' + f0(last.iprB.q(0)) : '') + ' ' + U;
       return;
     }
     if (V === 'tpr') {
