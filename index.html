@@ -466,7 +466,8 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
 .fld.row.withsel select { flex-basis: 100%; min-height: 36px; font-size: 13.5px; margin: 2px 0 4px; }
 .sec .info { margin-top: -4px; }
 .info .hint { grid-column: 1 / -1; margin: 0; }
-.kv { flex-direction: row; justify-content: space-between; align-items: baseline; }
+.kv { flex-direction: column; gap: 2px; }
+.kv b { white-space: nowrap; overflow-wrap: normal; }
 </style>
 
 <style>
