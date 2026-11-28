@@ -458,12 +458,14 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
 .fld.row:last-child { border-bottom: 0; }
 .fld.row .lab { flex: 1 1 0; min-width: 0; font-size: 14.5px; font-weight: 500; line-height: 1.3; }
 .fld.row input { flex: none; width: 92px; min-height: 40px; border: 1px solid transparent; background: var(--panel2); border-radius: 10px; padding: 6px 10px; text-align: right; font-weight: 600; font-size: 16px; }
+.fld.row input[id$="-ct"], .fld.row input[id$="-Ji"] { width: 124px; }
 .fld.row input:focus { background: var(--panel); border-color: var(--accent); }
 .fld.row .unit { flex: none; width: 52px; font-size: 12.5px; color: var(--muted); line-height: 1.2; }
 .fld.row .fmsg { flex-basis: 100%; text-align: right; padding-right: 62px; }
 .fld.row.bad { background: color-mix(in srgb, var(--bad) 6%, transparent); }
 .fld.row.withsel select { flex-basis: 100%; min-height: 36px; font-size: 13.5px; margin: 2px 0 4px; }
 .sec .info { margin-top: -4px; }
+.info .hint { grid-column: 1 / -1; margin: 0; }
 .kv { flex-direction: row; justify-content: space-between; align-items: baseline; }
 </style>
 
@@ -1193,7 +1195,7 @@ var META = (function () {
     pi: { name: 'Straight-line PI', eq: 'Eq. 3.29 / 6.5', formula: 'q = J (p̄ − pwf)',
       what: 'A straight line from p̄ down to zero pressure. J is constant because only liquid flows.',
       when: 'Undersaturated oil when pwf stays above the bubble point. Use it when you have J or one test point.',
-      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] }] },
     darcy_pss: { name: 'Darcy, pseudo-steady state', eq: 'Eq. 3.8', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) − ¾ + S)]',
       what: 'Radial flow to a vertical well in a closed circular drainage area, using average reservoir pressure. Below pb the curve bends using Eq. 3.28.',
       when: 'Most producing wells, once the pressure disturbance has reached all no-flow boundaries.',
@@ -1217,12 +1219,12 @@ var META = (function () {
     vogel: { name: "Vogel's equation", eq: 'Eq. 3.19–3.21, 3.32', formula: 'q = qmax [1 − 0.2(pwf/p̄) − 0.8(pwf/p̄)²]',
       what: 'Empirical curve for solution-gas-drive reservoirs where gas and oil both flow in the reservoir.',
       when: 'Saturated reservoirs: p̄ at or below the bubble point. Works for water cuts up to about 50%.',
-      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] }, { id: 'test', label: 'From a well test', f: ['pr', 'q1', 'pwf1'] },
         { id: 'qmax', label: 'qmax given', f: ['pr', 'qmax'] }] },
     genvogel: { name: 'Generalized (modified) Vogel', eq: 'Eq. 3.24–3.31', formula: 'q = J*(p̄ − pb) + (J* pb/1.8)[1 − 0.2(pwf/pb) − 0.8(pwf/pb)²]',
       what: 'Composite IPR: a straight line above the bubble point joined to a Vogel curve below it.',
       when: 'Partial two-phase reservoirs: p̄ above pb but pwf drops below pb. This is the modified Vogel in most courses.',
-      src: [{ id: 'res', label: 'From reservoir data', f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
+      src: [{ id: 'res', label: 'From reservoir data', f: ['phi', 'k', 'h', 'pr', 'pb', 'Bo', 'mu', 'ct', 'A', 'rw', 'S'] },
         { id: 'test', label: 'From a well test', f: ['pr', 'pb', 'q1', 'pwf1'] }] },
     standing: { name: "Standing's flow efficiency", eq: 'Standing (1971)', formula: 'q/qmax(FE=1) = 1.8 FE (1 − pwf/p̄) − 0.8 FE² (1 − pwf/p̄)²',
       what: "Vogel's curve corrected for a damaged (FE < 1) or stimulated (FE > 1) well. FE = ideal drawdown / actual drawdown.",
@@ -1323,7 +1325,7 @@ var META = (function () {
 
   var oilW = { phf: 500, L: 5000, ang: 0, d: 1.66, eps: 0.0006, thf: 100, tbh: 150, glr: 1000, wc: 25, api: 30, gw: 1.05, gg: 0.65, muo: 2, muw: 0.6, sigma: 30, bw: 1.2, qs: 0, gs: 2.65, pcSeg: 1, solgas: 'free' };
   var gasW = { phf: 800, L: 10000, ang: 0, d: 2.259, eps: 0.0006, thf: 150, tbh: 200, gg: 0.71, cgr: 0, wgr: 0, api: 50, gw: 1.07, sigma: 20, qs: 0, gs: 2.65, fmSrc: 'nik' };
-  var resv = { k: 8.2, h: 53, Bo: 1.1, mu: 1.7, re: 2980, rw: 0.328, S: 0 };
+  var resv = { phi: 0.19, k: 8.2, h: 53, Bo: 1.1, mu: 1.7, ct: 0.0000129, A: 640, re: 2980, rw: 0.328, S: 0 };
   function o() { var r = {}; for (var i = 0; i < arguments.length; i++) for (var k in arguments[i]) r[k] = arguments[i][k]; return r; }
 
   var EX = [
@@ -1888,6 +1890,7 @@ var Plot = (function () {
   function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
   function scenario(ov) {
     var M = cur(), P = clone(M.ipr); P.src = M.src[M.m];
+    var resA = P.src === 'res' && META.IPR[M.m].src; if (resA && num(P.A) > 0) P.re = Math.sqrt(43560 * num(P.A) / Math.PI);
     var W = clone(M.tpr); W.pts = M.tpts.map(function (t) { return { q: num(t.q), p: num(t.p) }; });
     P.pts = (P.pts || []).map(function (t) { return { q: num(t.q), pwf: num(t.pwf) }; });
     P.ipts = (P.ipts || []).map(function (t) { return { q: num(t.q), pwf: num(t.pwf) }; });
@@ -1943,6 +1946,10 @@ var Plot = (function () {
     if (info) {
       info.innerHTML = '';
       for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
+      if (M.src[M.m] === 'res' && META.IPR[M.m].src && num(M.ipr.A) > 0) {
+        info.insertBefore(el('div', { class: 'kv' }, [el('span', { text: 're from A (ft)' }), el('b', { text: f0(Math.sqrt(43560 * num(M.ipr.A) / Math.PI)) })]), info.firstChild);
+        info.appendChild(el('p', { class: 'hint', text: 'J* uses Eq. 3.8 (pseudo-steady state) with re = √(43,560 A / π). φ and ct are listed as in the book but only matter for transient flow.' }));
+      }
     }
     var S = state.sens, key = S.key[state.mode], useSens = $('#cmp-details').open;
     var sensVals = [];
