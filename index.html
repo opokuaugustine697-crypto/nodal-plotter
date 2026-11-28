@@ -1,0 +1,2216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nodal Plotter</title>
+<meta name="description" content="IPR and TPR curves and the operating point, from Guo's Petroleum Production Engineering.">
+<meta name="theme-color" content="#0b7268">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Nodal Plotter">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
+<script>
+window.MathJax = { tex: { packages: { '[+]': [] } }, svg: { fontCache: 'local' }, options: { enableMenu: false },
+  startup: { typeset: false, ready: function () { MathJax.startup.defaultReady(); MathJax.startup.promise.then(function () { window.__mjReady && window.__mjReady(); }); } } };
+</script>
+<style>
+/* Phone-first nodal analysis tool. Phone: one step per screen with a bottom step bar and a live result strip.
+   Laptop: steps on the left, the result (operating point + graph) pinned on the right. */
+:root {
+  color-scheme: light;
+  --bg: #f3f4f6; --panel: #ffffff; --panel2: #f5f6f8; --sunk: #eef0f3; --ink: #16181d; --muted: #5d6470; --faint: #8a909a; --line: #e1e4e9;
+  --accent: #0b7268; --accent-ink: #ffffff; --accent-soft: #e2f2ef; --accent-line: #9fd3cb;
+  --grid: #ebebeb; --axis: #c2c2c2;
+  --ipr: #257de0; --op: #191919; --calc: #666666; --pin: #a6a6a6;
+  --t1: #f47230; --t2: #00b894; --t3: #f2a600; --t4: #ee7fac; --t5: #008a17;
+  --warn: #8a5300; --warn-bg: #fff4de; --bad: #c0392b; --good: #0f7a2a; --good-bg: #e3f4e7;
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 1px 3px rgba(16, 24, 40, .06);
+  --shadow-lg: 0 12px 32px rgba(16, 24, 40, .16);
+  --f-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif; --f-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+  --r: 14px; --r-sm: 10px; --tap: 44px;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  color-scheme: dark;
+  --bg: #0c0d10; --panel: #17191d; --panel2: #1e2126; --sunk: #121418; --ink: #eceef1; --muted: #a0a7b1; --faint: #7b828c; --line: #2b2f36;
+  --accent: #3cc7b4; --accent-ink: #03201c; --accent-soft: #11302c; --accent-line: #1f5c54;
+  --grid: #2a2c30; --axis: #474747;
+  --ipr: #338ced; --op: #efefef; --calc: #9c9c9c; --pin: #5f6368;
+  --t1: #e76624; --t2: #00a888; --t3: #d28e05; --t4: #e24d8b; --t5: #0aac23;
+  --warn: #f0b85a; --warn-bg: #2b2213; --bad: #ff7b6b; --good: #5fd47a; --good-bg: #13291a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5); } }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0c0d10; --panel: #17191d; --panel2: #1e2126; --sunk: #121418; --ink: #eceef1; --muted: #a0a7b1; --faint: #7b828c; --line: #2b2f36;
+  --accent: #3cc7b4; --accent-ink: #03201c; --accent-soft: #11302c; --accent-line: #1f5c54;
+  --grid: #2a2c30; --axis: #474747;
+  --ipr: #338ced; --op: #efefef; --calc: #9c9c9c; --pin: #5f6368;
+  --t1: #e76624; --t2: #00a888; --t3: #d28e05; --t4: #e24d8b; --t5: #0aac23;
+  --warn: #f0b85a; --warn-bg: #2b2213; --bad: #ff7b6b; --good: #5fd47a; --good-bg: #13291a;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .5); }
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { -webkit-text-size-adjust: 100%; }
+body { background: var(--bg); color: var(--ink); font-family: var(--f-body); font-size: 15px; line-height: 1.5; margin: 0;
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); -webkit-tap-highlight-color: transparent; }
+@media (min-width: 1000px) { body { padding-bottom: 48px; } }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.wrap { max-width: 1360px; margin: 0 auto; padding-inline: max(16px, env(safe-area-inset-left, 0px)) max(16px, env(safe-area-inset-right, 0px)); }
+
+/* ---------- app bar ---------- */
+.appbar { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px);
+  border-bottom: 1px solid var(--line); padding-top: env(safe-area-inset-top, 0px); }
+.appbar .wrap { display: flex; align-items: center; gap: 10px; min-height: 60px; }
+.brand { display: flex; align-items: center; gap: 10px; min-width: 0; margin-right: auto; }
+.logo { width: 32px; height: 32px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; flex: none; }
+.brand h1 { font-size: 17px; font-weight: 700; letter-spacing: -0.01em; margin: 0; white-space: nowrap; }
+.brand .sub { display: none; color: var(--muted); font-size: 13px; }
+@media (min-width: 700px) { .brand .sub { display: inline; } }
+.iconbtn { flex: none; width: var(--tap); height: var(--tap); border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); display: grid; place-items: center; }
+.iconbtn:hover { border-color: var(--accent-line); }
+.iconbtn svg { width: 20px; height: 20px; }
+
+/* segmented control */
+.seg { display: flex; background: var(--sunk); border: 1px solid var(--line); border-radius: 12px; padding: 3px; gap: 3px; min-width: 0; }
+.seg button { flex: 1 1 0; min-width: 0; min-height: 38px; border: 0; background: transparent; padding: 6px 12px; border-radius: 9px; font-size: 14px; font-weight: 500; color: var(--muted); line-height: 1.25; }
+.seg button.on { background: var(--panel); color: var(--ink); font-weight: 600; box-shadow: var(--shadow); }
+#mode { flex: none; } #mode button { padding-inline: 14px; }
+#mode button.on { background: var(--accent); color: var(--accent-ink); }
+
+/* ---------- live result strip (phone, input steps) ---------- */
+#mini { display: none; }
+@media (max-width: 999px) {
+  body:not([data-tab="res"]) #mini { display: flex; }
+  #mini { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 61px); z-index: 15; margin: 10px 0 0; align-items: center; gap: 10px; width: 100%;
+    background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 8px 8px 8px 14px; box-shadow: var(--shadow); text-align: left; }
+}
+.mini-t { display: flex; flex-direction: column; min-width: 0; flex: 1; }
+.mini-l { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.mini-v { font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mini-v small { font-weight: 500; color: var(--muted); font-size: 13px; }
+.mini-go { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 40px; padding: 0 12px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); font-weight: 600; font-size: 14px; border: 0; }
+
+/* ---------- step bar ---------- */
+.steps { display: flex; gap: 4px; }
+.step { flex: 1 1 0; min-width: 0; border: 0; background: transparent; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 14px; }
+.step .n { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1.5px solid currentColor; flex: none; }
+.step .ic { display: none; }
+.step.on { color: var(--accent); }
+.step.on .n { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.step .badge { margin-left: -2px; }
+@media (max-width: 999px) {
+  .steps { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: color-mix(in srgb, var(--panel) 94%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+    border-top: 1px solid var(--line); padding: 6px max(8px, env(safe-area-inset-left, 0px)) calc(env(safe-area-inset-bottom, 0px) + 6px) max(8px, env(safe-area-inset-right, 0px)); }
+  .step { flex-direction: column; gap: 2px; min-height: 56px; font-size: 11.5px; font-weight: 600; border-radius: 12px; position: relative; }
+  .step .n { display: none; }
+  .step .ic { display: block; width: 24px; height: 24px; }
+  .step.on { background: var(--accent-soft); }
+  .step .badge { position: absolute; top: 4px; left: calc(50% + 6px); margin: 0; }
+}
+@media (min-width: 1000px) {
+  .steps { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 6px; box-shadow: var(--shadow); }
+  .step { min-height: 46px; border-radius: 10px; }
+  .step.on { background: var(--accent-soft); }
+  .step[data-tab="res"] { display: none; }
+}
+
+/* ---------- layout ---------- */
+main { padding-top: 14px; }
+.work { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.left, .right { min-width: 0; display: flex; flex-direction: column; gap: 14px; }
+@media (max-width: 999px) {
+  body[data-tab="res"] .left { display: none; }
+  body:not([data-tab="res"]) .right { display: none; }
+}
+@media (min-width: 1000px) {
+  .work { grid-template-columns: minmax(0, 470px) minmax(0, 1fr); grid-template-rows: auto 1fr; grid-template-areas: 'nav right' 'left right'; gap: 14px 22px; align-items: start; }
+  .steps { grid-area: nav; } .left { grid-area: left; } .right { grid-area: right; }
+  .right { position: sticky; top: 78px; }
+  #pane-res-head { display: none; }
+}
+
+.card { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow); min-width: 0; }
+.pane { display: flex; flex-direction: column; gap: 14px; }
+.pane > .card, .right > .card { padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.stack { display: flex; flex-direction: column; gap: 14px; }
+.phead { display: flex; flex-direction: column; gap: 2px; padding: 2px 2px 0; }
+.kicker { font-size: 12px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.phead h2 { margin: 0; font-size: 22px; line-height: 1.2; font-weight: 700; letter-spacing: -0.015em; }
+.phead p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+h3 { font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); margin: 0; }
+h4 { margin: 2px 0 -6px; font-size: 14px; font-weight: 600; }
+
+/* buttons */
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: var(--tap); border: 1px solid var(--line); background: var(--panel); border-radius: 12px; padding: 8px 16px; font-weight: 600; font-size: 14.5px; }
+.btn:hover { border-color: var(--accent-line); }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+.btn.ghost { background: transparent; }
+.btn.sm { min-height: 38px; padding: 6px 12px; font-size: 13.5px; border-radius: 10px; }
+.btn.block { width: 100%; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.icon { border: 0; background: transparent; width: 36px; height: 36px; border-radius: 9px; color: var(--muted); font-size: 20px; line-height: 1; }
+.icon:hover { background: var(--panel2); color: var(--ink); }
+.next { margin-top: 2px; }
+@media (min-width: 1000px) { .next.to-res { display: none; } }
+
+/* example bar */
+.exbar { display: flex; gap: 8px; align-items: stretch; }
+.exbar select { flex: 1; min-width: 0; }
+select { appearance: none; -webkit-appearance: none; min-height: var(--tap); background: var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23888' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 14px center;
+  border: 1px solid var(--line); border-radius: 12px; padding: 8px 38px 8px 13px; max-width: 100%; font-size: 15px; }
+#btn-reset { flex: none; }
+#btn-reset.arm { border-color: var(--bad); color: var(--bad); }
+
+/* method chooser */
+.selcard { background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; min-width: 0; }
+.sel-h { display: flex; align-items: center; gap: 4px 10px; flex-wrap: wrap; width: 100%; }
+.sel-n { font-weight: 700; font-size: 17px; letter-spacing: -0.01em; }
+.sel-eq { font-family: var(--f-mono); font-size: 12px; color: var(--muted); margin-left: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1px 7px; }
+.sel-t { margin: 0; font-size: 14px; color: var(--muted); }
+.sel-t b { color: var(--ink); font-weight: 600; }
+.selcard > .btn { align-self: flex-start; }
+.mlist { display: flex; flex-direction: column; gap: 4px; }
+.grp { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--muted); padding: 12px 4px 4px; font-weight: 600; }
+.grp:first-child { padding-top: 2px; }
+.meth { display: flex; align-items: center; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); }
+.meth:hover { border-color: var(--accent-line); }
+.meth.on { background: var(--accent-soft); border-color: var(--accent-line); }
+.meth .pick { flex: 1; min-width: 0; min-height: 52px; display: flex; align-items: center; gap: 12px; border: 0; background: transparent; text-align: left; padding: 8px 6px 8px 14px; border-radius: 12px; }
+.meth .dot { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--faint); flex: none; }
+.meth.on .dot { border-color: var(--accent); background: radial-gradient(var(--accent) 0 4.5px, transparent 5px); }
+.meth .chk { width: 20px; height: 20px; border-radius: 6px; border: 2px solid var(--faint); flex: none; position: relative; }
+.meth.multi.on .chk { border-color: transparent; }
+.meth.multi.on .chk::after { content: ''; position: absolute; left: 6px; top: 2px; width: 5px; height: 10px; border: solid #fff; border-width: 0 2.4px 2.4px 0; transform: rotate(45deg); }
+.mn { font-weight: 500; flex: 1; min-width: 0; font-size: 15px; line-height: 1.3; }
+.me { color: var(--muted); font-size: 12px; font-family: var(--f-mono); white-space: nowrap; }
+.q { flex: none; width: 40px; height: 40px; margin-right: 6px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--muted); font-weight: 700; font-size: 14px; }
+.q:hover, .q:focus-visible { border-color: var(--accent); color: var(--accent); }
+@media (max-width: 480px) { .me { display: none; } }
+
+/* equations */
+.eqbox { width: 100%; overflow-x: auto; overflow-y: hidden; padding: 6px 2px; color: var(--ink); -webkit-overflow-scrolling: touch; }
+.eqbox.sub { background: var(--panel2); border: 1px dashed var(--line); border-radius: 12px; padding: 10px 12px; }
+.eq-cap { display: block; font-size: 11.5px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 4px; }
+.math { font-family: var(--f-mono); font-size: 13px; }
+.math.ok { font-family: inherit; }
+.math.dm { display: block; }
+.eqbox mjx-container[jax="SVG"][display="true"], #tip mjx-container[jax="SVG"][display="true"] { margin: 2px 0 !important; text-align: left !important; }
+.eqbox mjx-container { font-size: 128% !important; }
+#tip .math mjx-container { font-size: 105% !important; }
+#tip .tip-f { overflow-x: auto; }
+
+/* fields */
+.fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; align-items: end; }
+@media (max-width: 360px) { .fields { grid-template-columns: minmax(0, 1fr); } }
+.fld { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.fld .lab { font-size: 13.5px; color: var(--ink); font-weight: 500; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 6px; line-height: 1.3; }
+.fld .lab em { font-style: normal; font-weight: 400; font-size: 12.5px; color: var(--muted); }
+.fld input, .fld select, #sens-vals { width: 100%; min-height: var(--tap); border: 1px solid var(--line); border-radius: 12px; padding: 9px 13px; background: var(--panel); font-size: 16px; font-variant-numeric: tabular-nums; }
+.fld input:focus, #sens-vals:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px var(--accent-soft); }
+.fld.withsel select { font-size: 14px; min-height: 38px; padding-block: 5px; color: var(--muted); }
+.fld.bad input { border-color: var(--bad); box-shadow: 0 0 0 3px color-mix(in srgb, var(--bad) 16%, transparent); }
+.fmsg { color: var(--bad); font-size: 12.5px; }
+.opts { display: flex; flex-direction: column; gap: 14px; }
+.optrow { display: flex; flex-direction: column; gap: 6px; }
+.olab { font-size: 13.5px; font-weight: 500; }
+.info { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.info:empty { display: none; }
+.kv { display: flex; flex-direction: column; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; min-width: 0; }
+.kv span { font-size: 12.5px; color: var(--muted); }
+.kv b { font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.empty { color: var(--muted); font-size: 14px; margin: 0; }
+.hint { color: var(--muted); font-size: 13px; margin: 0; }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.toggle { display: flex; align-items: center; gap: 12px; font-weight: 500; min-height: var(--tap); }
+.toggle input { width: 22px; height: 22px; accent-color: var(--accent); }
+
+/* editable grid */
+.grid-wrap { display: flex; flex-direction: column; gap: 8px; }
+.grid-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; }
+table.grid { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.grid th { background: var(--panel2); font-weight: 600; font-size: 12.5px; text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; color: var(--muted); }
+table.grid td { border-bottom: 1px solid var(--line); border-right: 1px solid var(--line); padding: 0; }
+table.grid tr:last-child td { border-bottom: 0; }
+table.grid td input { width: 100%; min-width: 72px; min-height: 42px; border: 0; background: transparent; padding: 8px 10px; font-size: 15px; font-variant-numeric: tabular-nums; }
+table.grid td input:focus { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--accent-soft); }
+table.grid .rn { width: 34px; text-align: center; color: var(--muted); font-size: 12px; background: var(--panel2); }
+table.grid .act { width: 40px; text-align: center; border-right: 0; }
+.grid-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.pins { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.pins li { display: flex; gap: 6px; align-items: center; }
+.pins li input { flex: 1; min-width: 0; min-height: 42px; border: 1px dashed var(--line); border-radius: 10px; padding: 8px 10px; background: var(--panel2); font-size: 14px; }
+.badge { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 700; line-height: 1; }
+
+/* ---------- result ---------- */
+#pane-res-head { padding: 2px 2px 0; }
+.hero { padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+#book { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: center; font-size: 13.5px; background: var(--panel2); border: 1px solid var(--line); border-radius: 12px; padding: 9px 12px; }
+.bk-l { font-size: 11.5px; text-transform: uppercase; letter-spacing: .07em; font-weight: 600; color: var(--muted); }
+.bk-c { font-size: 12.5px; font-weight: 600; padding: 2px 9px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+.bk-c:empty { display: none; }
+.bk-c.good { background: var(--good-bg); color: var(--good); }
+.bk-c.off { background: var(--warn-bg); color: var(--warn); }
+#ops { display: flex; flex-direction: column; gap: 10px; }
+.op { display: flex; flex-direction: column; gap: 6px; }
+.op + .op { border-top: 1px solid var(--line); padding-top: 10px; }
+.op-h { display: flex; align-items: center; font-weight: 600; font-size: 14px; min-width: 0; color: var(--muted); }
+.op-stats { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.op-v { display: flex; flex-direction: column; background: var(--panel2); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.op-k { font-size: 12.5px; color: var(--muted); }
+.op-v b { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.op-u { font-size: 13px; color: var(--muted); font-weight: 500; }
+.op.compact .op-v b { font-size: 22px; }
+.op-none { color: var(--warn); font-size: 14px; background: var(--warn-bg); border-radius: 10px; padding: 9px 12px; }
+.op-note { margin: 0; font-size: 13.5px; color: var(--muted); }
+.op-note.warn { color: var(--warn); }
+.op-empty { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+
+.plotcard { padding: 14px 10px 10px !important; gap: 8px !important; }
+.plothead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px; }
+.plothead h3 { color: var(--ink); text-transform: none; letter-spacing: 0; font-size: 16px; font-weight: 700; }
+#err { background: var(--warn-bg); color: var(--warn); border-radius: 10px; padding: 9px 12px; font-size: 13.5px; margin: 0 4px; }
+#plotbox { position: relative; width: 100%; }
+#plot { display: block; touch-action: pan-y; }
+#vline { position: absolute; width: 1px; background: var(--muted); opacity: .5; pointer-events: none; }
+#hover { position: absolute; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; box-shadow: var(--shadow-lg); pointer-events: none; max-width: 270px; z-index: 3; }
+.hv-h { font-weight: 700; margin-bottom: 4px; font-variant-numeric: tabular-nums; }
+.hv-r { display: flex; gap: 6px; align-items: center; }
+.hv-n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.hv-r b { font-weight: 600; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sw { display: inline-block; width: 10px; height: 10px; border-radius: 3px; flex: none; margin-right: 8px; }
+#legend { display: flex; flex-wrap: wrap; gap: 4px; padding: 2px 2px 0; }
+.lg { border: 1px solid transparent; background: transparent; border-radius: 999px; min-height: 34px; padding: 4px 10px; font-size: 13px; display: inline-flex; align-items: center; gap: 8px; color: var(--ink); text-align: left; }
+.lg:hover { border-color: var(--line); }
+.lg.off { opacity: .45; text-decoration: line-through; }
+.lg .sw { width: 20px; height: 0; border-top: 2.5px solid currentColor; border-radius: 2px; margin: 0; background: none; }
+.lg .sw.dashed { border-top-style: dashed; }
+.lg .sw.dots { border-top-style: dotted; border-top-width: 3px; }
+details.more { border-top: 1px solid var(--line); margin: 2px 4px 0; padding-top: 4px; }
+details.more summary { list-style: none; cursor: pointer; min-height: 40px; display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 600; color: var(--muted); }
+details.more summary::-webkit-details-marker { display: none; }
+details.more summary::before { content: ''; width: 7px; height: 7px; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); margin: 0 6px 0 2px; transition: transform .15s; }
+details.more[open] summary::before { transform: rotate(45deg); }
+.axes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 10px; align-items: end; padding: 4px 0 8px; }
+
+.calcin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+#calcout { display: flex; flex-direction: column; gap: 2px; }
+.cc-h { font-weight: 600; font-size: 13.5px; margin-top: 6px; }
+.cc-r { display: flex; align-items: center; gap: 4px; font-size: 14px; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.cc-n { flex: 1; min-width: 0; color: var(--muted); }
+.cc-r b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.cc-note { font-size: 12.5px; color: var(--muted); padding: 2px 0 4px 18px; }
+
+.right > details.tblcard { padding: 0; display: block; }
+details.tblcard summary { list-style: none; cursor: pointer; display: flex; align-items: baseline; gap: 10px; padding: 16px; min-height: 54px; font-weight: 600; }
+details.tblcard summary::-webkit-details-marker { display: none; }
+details.tblcard summary::after { content: ''; margin-left: auto; width: 8px; height: 8px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(45deg); align-self: center; transition: transform .15s; }
+details.tblcard[open] summary::after { transform: rotate(-135deg); }
+.tblin { display: flex; flex-direction: column; gap: 12px; padding: 0 16px 16px; }
+.tblbar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
+.tblctl { display: grid; grid-template-columns: minmax(0, 1fr) 84px; gap: 10px; width: 100%; }
+.tblbtns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+@media (min-width: 1000px) { .tblctl { width: auto; grid-template-columns: 220px 84px; } }
+#tbl { overflow: auto; border: 1px solid var(--line); border-radius: 12px; max-height: 440px; }
+table.data { border-collapse: collapse; width: 100%; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+table.data th { position: sticky; top: 0; background: var(--panel2); text-align: right; font-weight: 600; font-size: 12.5px; padding: 9px 12px; border-bottom: 1px solid var(--line); color: var(--muted); white-space: nowrap; }
+table.data td { text-align: right; padding: 7px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.data tr:last-child td { border-bottom: 0; }
+table.data th:first-child, table.data td:first-child { text-align: left; position: sticky; left: 0; background: var(--panel); }
+table.data th:first-child { background: var(--panel2); z-index: 1; }
+
+/* overlays */
+#tip { position: fixed; z-index: 50; background: var(--panel); color: var(--ink); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: 14px; box-shadow: var(--shadow-lg); }
+#tip p { margin: 8px 0 0; color: var(--muted); }
+#tip p b { color: var(--ink); }
+#tip .tip-h { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+#tip .tip-h strong { font-size: 16px; }
+#tip .tip-eq { font-family: var(--f-mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+#tip .tip-f { display: block; margin-top: 8px; background: var(--panel2); border-radius: 10px; padding: 6px 10px; }
+#toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); background: var(--ink); color: var(--panel); padding: 11px 16px; border-radius: 12px; font-size: 14px; z-index: 60; box-shadow: var(--shadow-lg); }
+@media (min-width: 1000px) { #toast { bottom: 24px; } }
+#modal { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 70; display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mbox { background: var(--panel); border-radius: 16px; max-width: 760px; width: 100%; max-height: 90vh; overflow: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.mbox img { width: 100%; border: 1px solid var(--line); border-radius: 10px; }
+.mbox textarea { width: 100%; font-family: var(--f-mono); font-size: 12px; background: var(--panel2); border: 1px solid var(--line); border-radius: 10px; padding: 10px; }
+.mhead { display: flex; justify-content: space-between; align-items: center; }
+footer.note { color: var(--muted); font-size: 12.5px; margin: 22px auto 0; max-width: 900px; line-height: 1.55; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<style>
+#install { display: none; margin-top: 12px; align-items: center; gap: 12px; background: var(--accent-soft); border: 1px solid var(--accent-line); border-radius: var(--r); padding: 10px 10px 10px 14px; }
+#install.show { display: flex; }
+#install .it { flex: 1; min-width: 0; font-size: 14px; line-height: 1.35; }
+#install .it b { display: block; font-size: 15px; }
+#install .x { flex: none; }
+#iosbox ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 8px; font-size: 15px; }
+#iosbox svg { width: 18px; height: 18px; vertical-align: -3px; }
+</style>
+</head>
+<body>
+<header class="appbar">
+  <div class="wrap">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 4c2 8 6 11 14 13"/><path d="M3 15c5-3 9-4 14-4"/><circle cx="10.2" cy="12.6" r="1.8" fill="currentColor" stroke="none"/></svg></span>
+      <h1>Nodal Plotter</h1><span class="sub">IPR · TPR · operating point</span>
+    </div>
+    <div id="mode" class="seg" role="radiogroup" aria-label="Well type">
+      <button type="button" role="radio" data-mode="oil">Oil</button>
+      <button type="button" role="radio" data-mode="gas">Gas</button>
+    </div>
+    <button type="button" class="iconbtn" id="btn-theme" aria-label="Theme"></button>
+  </div>
+</header>
+
+<div class="wrap">
+  <div id="install" role="region" aria-label="Install the app">
+    <img src="icon-192.png" width="40" height="40" alt="" style="border-radius:10px;flex:none">
+    <span class="it"><b>Install Nodal Plotter</b>Put it on your home screen. It works offline.</span>
+    <button type="button" class="btn sm primary" id="btn-install">Install</button>
+    <button type="button" class="icon x" id="btn-install-x" aria-label="Not now">×</button>
+  </div>
+  <button type="button" id="mini" aria-label="Show the result">
+    <span class="mini-t"><span class="mini-l">Operating point</span><span class="mini-v" id="mini-v">–</span></span>
+    <span class="mini-go">Graph <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></span>
+  </button>
+
+  <main>
+   <div class="work">
+    <nav class="steps" role="tablist" aria-label="Steps">
+      <button type="button" class="step" role="tab" data-tab="ipr"><span class="n">1</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 5c2 9 7 13 16 14"/><path d="M4 20V4"/></svg>Inflow</button>
+      <button type="button" class="step" role="tab" data-tab="tpr"><span class="n">2</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 21V3h6v18"/><path d="M12 7v10"/></svg>Outflow <span id="tprcount" class="badge" hidden></span></button>
+      <button type="button" class="step" role="tab" data-tab="res"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 4v16h16"/><path d="M7 7c2 6 5 9 12 10"/><path d="M7 16c4-2 8-3 12-3"/></svg>Result</button>
+      <button type="button" class="step" role="tab" data-tab="cmp"><span class="n">3</span><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7c3 7 8 10 16 11"/><path d="M4 12c3 4 8 6 16 6" stroke-dasharray="2 3"/></svg>Compare</button>
+    </nav>
+    <section class="left">
+
+      <div class="pane" id="pane-ipr">
+        <div class="phead"><span class="kicker">Step 1 · Inflow</span><h2>Reservoir inflow (IPR)</h2><p>Pick a method and enter the reservoir data.</p></div>
+        <div class="card">
+          <div class="exbar">
+            <select id="exsel" aria-label="Load a book example"><option value="">Start from a book example…</option></select>
+          </div>
+          <div id="methods" class="stack"></div>
+        </div>
+        <div class="card">
+          <h3>Inputs</h3>
+          <div id="iprform" class="stack"></div>
+        </div>
+        <button type="button" class="btn primary block next" data-go="tpr">Next: outflow (TPR)<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+      </div>
+
+      <div class="pane" id="pane-tpr" hidden>
+        <div class="phead"><span class="kicker">Step 2 · Outflow</span><h2>Tubing performance (TPR)</h2><p>Tick one or more correlations. Each one draws its own curve.</p></div>
+        <div class="card">
+          <div class="mlist" id="tprlist" aria-label="TPR correlations"></div>
+        </div>
+        <div class="card">
+          <h3>Well and fluid data</h3>
+          <div id="tprform" class="stack"></div>
+        </div>
+        <button type="button" class="btn primary block next to-res" data-go="res">See the result<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+      </div>
+
+      <div class="pane" id="pane-cmp" hidden>
+        <div class="phead"><span class="kicker">Step 3 · Compare</span><h2>Several curves</h2><p>Draw one curve for each value of an input, such as tubing size or wellhead pressure, and see how the operating point moves.</p></div>
+        <div class="card">
+          <div id="cmpform" class="stack"></div>
+        </div>
+        <button type="button" class="btn primary block next to-res" data-go="res">See the graph<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3l5 5-5 5"/></svg></button>
+      </div>
+    </section>
+
+    <section class="right" id="pane-res">
+      <div class="phead" id="pane-res-head"><span class="kicker">Result</span><h2>Operating point</h2></div>
+      <div class="card hero">
+        <div id="book" hidden></div>
+        <div id="ops"></div>
+      </div>
+
+      <div class="card plotcard">
+        <div class="plothead">
+          <h3>IPR and TPR curves</h3>
+          <button type="button" class="btn sm" id="btn-png"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3v10M6 9l4 4 4-4M4 17h12"/></svg>PNG</button>
+        </div>
+        <div id="err" hidden></div>
+        <div id="plotbox"><canvas id="plot" aria-label="Graph of flowing bottom-hole pressure against rate"></canvas><div id="vline" hidden></div><div id="hover" hidden></div></div>
+        <div id="legend"></div>
+      </div>
+
+      <div class="card">
+        <h3>Calculator</h3>
+        <div class="calcin">
+          <label class="fld" for="calc-pwf"><span class="lab">pwf <em>psia</em></span><input type="number" step="any" inputmode="decimal" id="calc-pwf" placeholder="e.g. 2000"></label>
+          <label class="fld" for="calc-q"><span class="lab">Rate <em id="calc-q-unit">stb/d</em></span><input type="number" step="any" inputmode="decimal" id="calc-q" placeholder="e.g. 800"></label>
+        </div>
+        <div id="calcout"></div>
+      </div>
+
+      <details class="card tblcard">
+        <summary><span>Data table</span><span class="hint">Numbers behind the graph</span></summary>
+        <div class="tblin">
+          <label class="fld" for="tbl-by"><span class="lab">Step by</span><select id="tbl-by"><option value="pwf">pwf (like the book tables)</option><option value="rate">Rate</option></select></label>
+          <div id="tbl"></div>
+          <button type="button" class="btn" id="btn-copy">Copy for Excel</button>
+        </div>
+      </details>
+    </section>
+   </div>
+  </main>
+  <footer class="note">Equations follow Guo, Lyons and Ghalambor, <i>Petroleum Production Engineering</i> (chapters 3, 4 and 6), the Heriot-Watt production notes and the multiphase flow correlation notes. z-factor: Hall–Yarborough; gas viscosity: Lee–Gonzalez–Eakin; Rs and Bo: Standing (Eq. 4.14–4.15). Pressures are absolute (psia). Your inputs are kept on this device.</footer>
+</div>
+<div id="tip" role="tooltip" hidden></div>
+<div id="toast" role="status" hidden></div>
+<div id="modal" hidden><div class="mbox"><div class="mhead"><strong>Save</strong><button type="button" class="icon" id="modal-close" aria-label="Close">×</button></div><div id="modal-body"></div></div></div>
+<script>
+/* ===== Nodal engine: IPR + TPR (field units: psia, stb/d, Mscf/d, ft, °F) ===== */
+var E = (function () {
+  var LN10 = Math.LN10;
+  function log10(x) { return Math.log(x) / LN10; }
+  function clamp(x, a, b) { return Math.max(a, Math.min(b, x)); }
+
+  /* ---------- root finding ---------- */
+  function bisect(f, a, b, tol, maxIt) {
+    var fa = f(a), fb = f(b);
+    if (!isFinite(fa) || !isFinite(fb) || fa * fb > 0) return NaN;
+    for (var i = 0; i < (maxIt || 100); i++) {
+      var m = 0.5 * (a + b), fm = f(m);
+      if (!isFinite(fm)) return NaN;
+      if (Math.abs(b - a) < (tol || 1e-6) * Math.max(1, Math.abs(m))) return m;
+      if (fa * fm <= 0) { b = m; fb = fm; } else { a = m; fa = fm; }
+    }
+    return 0.5 * (a + b);
+  }
+
+  /* ---------- fluid properties (Guo ch.2 / ch.4) ---------- */
+  function gammaOil(api) { return 141.5 / (api + 131.5); }
+  function pseudoCrit(gg) { return { Ppc: 709.604 - 58.718 * gg, Tpc: 170.491 + 307.344 * gg }; }
+  // Hall–Yarborough z-factor
+  function zFactor(p, TR, gg) {
+    var pc = pseudoCrit(gg), Ppr = Math.max(p, 1) / pc.Ppc, Tpr = TR / pc.Tpc;
+    var t = 1 / Tpr;
+    var A = 0.06125 * t * Math.exp(-1.2 * (1 - t) * (1 - t));
+    var B = 14.76 * t - 9.76 * t * t + 4.58 * t * t * t;
+    var C = 90.7 * t - 242.2 * t * t + 42.4 * t * t * t;
+    var D = 2.18 + 2.82 * t;
+    var y = 0.001;
+    for (var i = 0; i < 100; i++) {
+      var y2 = y * y, y3 = y2 * y, y4 = y3 * y, om = 1 - y;
+      var F = -A * Ppr + (y + y2 + y3 - y4) / (om * om * om) - B * y2 + C * Math.pow(y, D);
+      var dF = (1 + 4 * y + 4 * y2 - 4 * y3 + y4) / (om * om * om * om) - 2 * B * y + C * D * Math.pow(y, D - 1);
+      var yn = y - F / dF;
+      if (!(yn > 0 && yn < 1)) yn = clamp(yn, 1e-6, 0.99);
+      if (Math.abs(yn - y) < 1e-12) { y = yn; break; }
+      y = yn;
+    }
+    var z = A * Ppr / y;
+    return (isFinite(z) && z > 0.05) ? z : 1;
+  }
+  // Lee–Gonzalez–Eakin gas viscosity, cp
+  function gasVisc(p, TR, gg, z) {
+    var Ma = 28.97 * gg;
+    var rho = 0.0014935 * p * Ma / (z * TR); // g/cc
+    var K = (9.4 + 0.02 * Ma) * Math.pow(TR, 1.5) / (209 + 19 * Ma + TR);
+    var X = 3.5 + 986 / TR + 0.01 * Ma, Y = 2.4 - 0.2 * X;
+    return 1e-4 * K * Math.exp(X * Math.pow(rho, Y));
+  }
+  // Standing via Guo Eq. 4.14 & 4.15
+  function RsStanding(p, tF, api, gg) {
+    return gg * Math.pow((p / 18) * Math.pow(10, 0.0125 * api) / Math.pow(10, 0.00091 * tF), 1.2048);
+  }
+  function BoStanding(Rs, tF, gg, go) {
+    return 0.9759 + 0.00012 * Math.pow(Rs * Math.sqrt(gg / go) + 1.25 * tF, 1.2);
+  }
+  function gasDensity(p, TR, gg, z) { return 2.7 * gg * p / (z * TR); } // lbm/ft3
+
+  /* ---------- friction ---------- */
+  // Chen (1979) Fanning friction factor, Guo Eq. 4.5
+  function fanningChen(Re, eps) {
+    if (Re < 1e-9) return 0;
+    if (Re < 2000) return 16 / Re;
+    var A = eps / 3.7065 - (5.0452 / Re) * log10(Math.pow(eps, 1.1098) / 2.8257 + 7.149 / Math.pow(Re, 0.8981));
+    var inv = -4 * log10(A);
+    return 1 / (inv * inv);
+  }
+  function moody(Re, eps) { return 4 * fanningChen(Re, eps); }
+  function nikuradse(eps) { var x = 1.74 - 2 * log10(2 * eps); return 1 / (x * x); } // Guo 4.58
+
+  /* =================================================================
+     IPR MODELS   — each returns {q(pwf), pr, aof, info:{...}}
+     ================================================================= */
+  function vogelRatio(x) { return 1 - 0.2 * x - 0.8 * x * x; }
+
+  var IPR = {};
+  // Straight-line PI
+  IPR.pi = function (P) {
+    var J = P.src === 'test' ? P.q1 / (P.pr - P.pwf1) : P.J;
+    return { pr: P.pr, q: function (pwf) { return J * (P.pr - pwf); }, info: { 'J (stb/d/psi)': J, 'AOF (stb/d)': J * P.pr } };
+  };
+  function darcyJ(P, kind) {
+    var lnr = Math.log(P.re / P.rw), den;
+    if (kind === 'ss') den = 141.2 * P.Bo * P.mu * (lnr + P.S);
+    else if (kind === 'pss') den = 141.2 * P.Bo * P.mu * (lnr - 0.75 + P.S);
+    else if (kind === 'ca') { var A = P.A * 43560; den = 141.2 * P.Bo * P.mu * (0.5 * Math.log(4 * A / (1.78 * P.CA * P.rw * P.rw)) + P.S); }
+    else if (kind === 'tr') den = 162.6 * P.Bo * P.mu * (log10(P.t) + log10(P.k / (P.phi * P.mu * P.ct * P.rw * P.rw)) - 3.23 + 0.87 * P.S);
+    return P.k * P.h / den;
+  }
+  function makeDarcy(kind) {
+    return function (P) {
+      var J = darcyJ(P, kind), pb = Math.min(P.pb || 0, P.pr);
+      // above pb straight line; below pb generalized Vogel (Eq. 3.28)
+      var qb = J * (P.pr - pb), qv = J * pb / 1.8;
+      var f = function (pwf) { return pwf >= pb ? J * (P.pr - pwf) : qb + qv * vogelRatio(pwf / pb); };
+      var info = { 'J (stb/d/psi)': J, 'AOF (stb/d)': f(0) };
+      if (pb > 0) info['qb at pb (stb/d)'] = qb;
+      return { pr: P.pr, q: f, info: info };
+    };
+  }
+  IPR.darcy_tr = makeDarcy('tr');
+  IPR.darcy_ss = makeDarcy('ss');
+  IPR.darcy_pss = makeDarcy('pss');
+  IPR.darcy_ca = makeDarcy('ca');
+  // Joshi horizontal well (Eq. 3.11)
+  IPR.joshi = function (P) {
+    var L = P.Lh, Iani = Math.sqrt(P.kH / P.kv);
+    var a = (L / 2) * Math.sqrt(0.5 + Math.sqrt(0.25 + Math.pow(P.reH / (L / 2), 4)));
+    var den = 141.2 * P.Bo * P.mu * (Math.log((a + Math.sqrt(a * a - (L / 2) * (L / 2))) / (L / 2)) + (Iani * P.h / L) * Math.log(Iani * P.h / (P.rw * (Iani + 1))));
+    var J = P.kH * P.h / den;
+    return { pr: P.pr, q: function (pwf) { return J * (P.pr - pwf); }, info: { 'J (stb/d/psi)': J, 'a (ft)': a, 'Iani': Iani, 'AOF (stb/d)': J * P.pr } };
+  };
+  // Vogel (Eq. 3.19)
+  IPR.vogel = function (P) {
+    var qmax;
+    if (P.src === 'qmax') qmax = P.qmax;
+    else if (P.src === 'J') qmax = P.J * P.pr / 1.8;
+    else if (P.src === 'res') qmax = darcyJ(P, 'pss') * P.pr / 1.8;
+    else qmax = P.q1 / vogelRatio(P.pwf1 / P.pr);
+    var info = { 'qmax / AOF (stb/d)': qmax, 'J* = 1.8 qmax/p̄ (stb/d/psi)': 1.8 * qmax / P.pr };
+    if (P.src === 'res') info = { 'J* (stb/d/psi)': darcyJ(P, 'pss'), 'qmax / AOF (stb/d)': qmax };
+    return { pr: P.pr, q: function (pwf) { return qmax * vogelRatio(pwf / P.pr); }, info: info };
+  };
+  // Generalized / composite (modified) Vogel (Eq. 3.28, 3.30, 3.31)
+  IPR.genvogel = function (P) {
+    var pb = Math.min(P.pb, P.pr), J;
+    if (P.src === 'J') J = P.J;
+    else if (P.src === 'res') J = darcyJ(P, 'pss');
+    else J = P.pwf1 >= pb ? P.q1 / (P.pr - P.pwf1) : P.q1 / ((P.pr - pb) + (pb / 1.8) * vogelRatio(P.pwf1 / pb));
+    var qb = J * (P.pr - pb), qv = J * pb / 1.8;
+    var f = function (pwf) { return pwf >= pb ? J * (P.pr - pwf) : qb + qv * vogelRatio(pwf / pb); };
+    return { pr: P.pr, q: f, info: { 'J* (stb/d/psi)': J, 'qb (stb/d)': qb, 'qv = J*pb/1.8 (stb/d)': qv, 'qmax / AOF (stb/d)': qb + qv } };
+  };
+  // Standing's extension of Vogel for flow efficiency
+  IPR.standing = function (P) {
+    var FE = P.feSrc === 'skin' ? (Math.log(P.re / P.rw) - 0.75) / (Math.log(P.re / P.rw) - 0.75 + P.S) : P.FE;
+    var g = function (pwf, fe) { var x = 1 - pwf / P.pr; return 1.8 * fe * x - 0.8 * fe * fe * x * x; };
+    var qmax1 = P.src === 'qmax' ? P.qmax : P.q1 / g(P.pwf1, FE);
+    // curve is valid while q increases; beyond the peak it's held at the maximum
+    var f = function (pwf) {
+      var x = 1 - pwf / P.pr, xpk = 1.8 / (1.6 * FE);
+      if (x > xpk) x = xpk;
+      return qmax1 * (1.8 * FE * x - 0.8 * FE * FE * x * x);
+    };
+    return { pr: P.pr, q: f, info: { 'Flow efficiency FE': FE, 'qmax at FE = 1 (stb/d)': qmax1, 'q at pwf = 0 for this FE (stb/d)': f(0) } };
+  };
+  // Fetkovich (Eq. 3.23, 3.34, 3.35) and multi-point log-log fit
+  function fitCn(pr, pts) {
+    var xs = [], ys = [];
+    pts.forEach(function (t) { var dp = pr * pr - t.pwf * t.pwf; if (dp > 0 && t.q > 0) { xs.push(log10(dp)); ys.push(log10(t.q)); } });
+    if (xs.length < 2) return null;
+    var n = xs.length, sx = 0, sy = 0, sxx = 0, sxy = 0;
+    for (var i = 0; i < n; i++) { sx += xs[i]; sy += ys[i]; sxx += xs[i] * xs[i]; sxy += xs[i] * ys[i]; }
+    var slope = (n * sxy - sx * sy) / (n * sxx - sx * sx), icpt = (sy - slope * sx) / n;
+    var ssr = 0, sst = 0, my = sy / n;
+    for (i = 0; i < n; i++) { var e = ys[i] - (icpt + slope * xs[i]); ssr += e * e; sst += (ys[i] - my) * (ys[i] - my); }
+    return { n: slope, C: Math.pow(10, icpt), r2: sst > 0 ? 1 - ssr / sst : 1 };
+  }
+  function makeBackPressure(unit) {
+    return function (P) {
+      var C = P.C, n = P.n, extra = {};
+      if (P.src === 'two') {
+        n = log10(P.q1 / P.q2) / log10((P.pr * P.pr - P.pwf1 * P.pwf1) / (P.pr * P.pr - P.pwf2 * P.pwf2));
+        C = P.q1 / Math.pow(P.pr * P.pr - P.pwf1 * P.pwf1, n);
+      } else if (P.src === 'multi') {
+        var fit = fitCn(P.pr, P.pts || []);
+        if (!fit) throw new Error('Enter at least two test points with pwf below p̄.');
+        C = fit.C; n = fit.n; extra['R² of log-log fit'] = fit.r2;
+      }
+      var f = function (pwf) { return C * Math.pow(Math.max(P.pr * P.pr - pwf * pwf, 0), n); };
+      var info = { 'C': C, 'n': n }; info['AOF (' + unit + ')'] = f(0);
+      for (var k in extra) info[k] = extra[k];
+      return { pr: P.pr, q: f, info: info, fit: P.src === 'multi' ? { C: C, n: n } : null };
+    };
+  }
+  IPR.fetkovich = makeBackPressure('stb/d');
+  IPR.gas_bp = makeBackPressure('Mscf/d');
+  // Future IPR – Vogel's method (Eq. 3.51, 3.52)
+  IPR.future_vogel = function (P) {
+    var Jf = P.Jp * (P.kro_f / (P.mu_f * P.Bo_f)) / (P.kro_p / (P.mu_p * P.Bo_p));
+    var pf = P.pf;
+    return { pr: pf, q: function (pwf) { return (Jf * pf / 1.8) * vogelRatio(pwf / pf); },
+      info: { 'Future J*f (stb/d/psi)': Jf, 'Future AOF (stb/d)': Jf * pf / 1.8 },
+      present: { pr: P.pp, q: function (pwf) { return (P.Jp * P.pp / 1.8) * vogelRatio(pwf / P.pp); } } };
+  };
+  // Future IPR – Fetkovich's method (Eq. 3.59–3.61)
+  IPR.future_fet = function (P) {
+    var Jo = P.Ji * P.pe / P.pi;
+    return { pr: P.pe, q: function (pwf) { return Jo * Math.max(P.pe * P.pe - pwf * pwf, 0); },
+      info: { "J'o at p̄e (stb/d/psi²)": Jo, 'AOF (stb/d)': Jo * P.pe * P.pe },
+      present: { pr: P.pi, q: function (pwf) { return P.Ji * Math.max(P.pi * P.pi - pwf * pwf, 0); } } };
+  };
+  // Composite IPR of stratified reservoir (Eq. 3.45, 3.48, 3.49)
+  IPR.composite = function (P) {
+    var L = (P.layers || []).filter(function (l) { return l.p > 0; }).map(function (l) {
+      var pb = Math.min(l.pb || 0, l.p), J = l.J;
+      if (!(J > 0) && l.q > 0 && l.pwf >= 0) {
+        J = (l.pwf >= pb) ? l.q / (l.p - l.pwf) : l.q / ((l.p - pb) + (pb / 1.8) * vogelRatio(l.pwf / pb));
+      }
+      return { p: l.p, pb: pb, J: J };
+    }).filter(function (l) { return l.J > 0; });
+    if (!L.length) throw new Error('Enter at least one layer with a pressure and a J (or a test point).');
+    var pmax = Math.max.apply(null, L.map(function (l) { return l.p; }));
+    function layerQ(l, pwf) {
+      if (pwf >= l.pb) return l.J * (l.p - pwf); // negative = cross-flow into layer
+      return l.J * (l.p - l.pb) + (l.J * l.pb / 1.8) * vogelRatio(pwf / l.pb);
+    }
+    var f = function (pwf) { var s = 0; L.forEach(function (l) { s += layerQ(l, pwf); }); return s; };
+    var pwfo = bisect(f, 0, pmax, 1e-9);
+    var info = { 'Number of layers': L.length, 'AOF (stb/d)': f(0) };
+    if (isFinite(pwfo)) info['pwfo, no net flow (psia)'] = pwfo;
+    return { pr: isFinite(pwfo) ? pwfo : pmax, prPlot: pmax, q: f, info: info, allowNeg: true };
+  };
+  // Gas well pseudo-steady state with real-gas pseudo-pressure (Eq. 3.10)
+  function mpTable(gg, TR, pmax) {
+    var N = 400, dp = pmax / N, m = [0], ps = [0], acc = 0;
+    function g(p) { var z = zFactor(p, TR, gg); return 2 * p / (gasVisc(p, TR, gg, z) * z); }
+    var prev = g(0.001);
+    for (var i = 1; i <= N; i++) { var p = i * dp, cur = g(p); acc += 0.5 * (prev + cur) * dp; prev = cur; m.push(acc); ps.push(p); }
+    return function (p) { var x = clamp(p / dp, 0, N); var i = Math.min(Math.floor(x), N - 1), fr = x - i; return m[i] + fr * (m[i + 1] - m[i]); };
+  }
+  IPR.gas_pss = function (P) {
+    var TR = P.T + 460, m = mpTable(P.gg, TR, P.pr * 1.001);
+    var lnt = Math.log(P.re / P.rw) - 0.75 + P.S, D = P.D || 0;
+    var f = function (pwf) {
+      var X = P.k * P.h * (m(P.pr) - m(Math.max(pwf, 0))) / (1424 * TR);
+      if (X <= 0) return 0;
+      if (D <= 0) return X / lnt;
+      return (-lnt + Math.sqrt(lnt * lnt + 4 * D * X)) / (2 * D); // q(lnt + Dq) = X
+    };
+    return { pr: P.pr, q: f, info: { 'm(p̄) (psi²/cp)': m(P.pr), 'AOF (Mscf/d)': f(0) } };
+  };
+
+  // Your own IPR points (pwf, q), straight lines between points
+  IPR.manual_ipr = function (P) {
+    var pts = (P.pts || []).filter(function (t) { return isFinite(t.q) && isFinite(t.pwf); }).sort(function (a, b) { return b.pwf - a.pwf; });
+    if (pts.length < 2) throw new Error('Enter at least two IPR points (pwf and rate).');
+    var top = pts[0].pwf;
+    var f = function (pwf) {
+      if (pwf >= top) return pts[0].q;
+      for (var i = 1; i < pts.length; i++) if (pwf >= pts[i].pwf) { var t = (pwf - pts[i].pwf) / (pts[i - 1].pwf - pts[i].pwf || 1); return pts[i].q + t * (pts[i - 1].q - pts[i].q); }
+      var a = pts[pts.length - 2], b = pts[pts.length - 1];
+      return b.pwf > 0 ? b.q + (b.pwf - pwf) * (b.q - a.q) / ((a.pwf - b.pwf) || 1) : b.q;
+    };
+    return { pr: top, q: f, info: { 'Points used': pts.length, 'Rate at pwf = 0 (extrapolated)': f(0) } };
+  };
+
+  /* =================================================================
+     TPR MODELS — each: pwf(q, W) with W = well/fluid inputs
+     Oil well: q = liquid rate stb/d.  Gas well: q = gas rate Mscf/d.
+     ================================================================= */
+  function oilFluid(W) {
+    var fw = W.wc / 100, go = gammaOil(W.api);
+    var GOR = fw < 1 ? W.glr / (1 - fw) : 0, WOR = fw < 1 ? fw / (1 - fw) : 0;
+    return { fw: fw, go: go, GOR: GOR, WOR: WOR };
+  }
+  function tempAt(W, frac) { return W.thf + (W.tbh - W.thf) * frac; }
+  // in-situ oil-well properties at p (psia), t (°F) for liquid rate qL
+  function insitu(W, F, p, tF, qL, D) {
+    var TR = tF + 460, z = zFactor(p, TR, W.gg);
+    var Rs = W.solgas === 'free' ? 0 : Math.min(RsStanding(p, tF, W.api, W.gg), F.GOR);
+    var Bo = BoStanding(Rs, tF, W.gg, F.go);
+    var Bw = W.bw || 1.0, Bg = 0.0283 * z * TR / p; // ft3/scf
+    var qo = qL * (1 - F.fw), qw = qL * F.fw;
+    var A = Math.PI * D * D / 4;
+    var vsl = (qo * Bo + qw * Bw) * 5.615 / (86400 * A);
+    var vsg = Math.max(qo * (F.GOR - Rs), 0) * Bg / (86400 * A);
+    var rhoO = (62.4 * F.go + 0.0136 * Rs * W.gg) / Bo, rhoW = 62.4 * W.gw / Bw;
+    var fo = (qo * Bo) / Math.max(qo * Bo + qw * Bw, 1e-12);
+    var rhoL = rhoO * fo + rhoW * (1 - fo);
+    var rhoG = gasDensity(p, TR, W.gg, z);
+    var muL = W.muo * fo + (W.muw || 0.6) * (1 - fo);
+    var muG = gasVisc(p, TR, W.gg, z);
+    var mt = qo * (350.17 * F.go + 0.0764 * F.GOR * W.gg) + qw * 350.17 * W.gw; // lbm/day
+    return { z: z, Rs: Rs, Bo: Bo, vsl: vsl, vsg: vsg, vm: vsl + vsg, rhoL: rhoL, rhoG: rhoG, muL: muL, muG: muG, mt: mt, A: A };
+  }
+  // march down the tubing from the wellhead: gradFn(p, frac) -> psi/ft along MD
+  function march(W, gradFn, nseg) {
+    var n = nseg || 40, dL = W.L / n, p = W.phf, prof = [{ L: 0, p: p }];
+    for (var i = 0; i < n; i++) {
+      var f0 = i / n, f1 = (i + 1) / n;
+      var g1 = gradFn(p, f0);
+      var pm = p + 0.5 * g1 * dL;
+      var g2 = gradFn(pm, (f0 + f1) / 2);
+      var pp = p + g2 * dL;
+      if (!isFinite(pp) || pp > 1e6) return { pwf: NaN, prof: prof };
+      p = Math.max(pp, 1);
+      prof.push({ L: (i + 1) * dL, p: p });
+    }
+    return { pwf: p, prof: prof };
+  }
+
+  var TPR = {};
+  // Single-phase liquid (Eq. 4.1 with Chen friction)
+  TPR.liquid = function (q, W) {
+    var F = oilFluid(W), D = W.d / 12, A = Math.PI * D * D / 4;
+    var qo = q * (1 - F.fw), qw = q * F.fw;
+    var rho = (62.4 * F.go * qo + 62.4 * W.gw * qw) / Math.max(q, 1e-9);
+    var mu = (W.muo * qo + (W.muw || 0.6) * qw) / Math.max(q, 1e-9);
+    var u = q * 5.615 / (86400 * A);
+    var Re = 1.48 * q * rho / (W.d * mu), fF = fanningChen(Re, W.eps);
+    var dP = rho * Math.cos(W.ang * Math.PI / 180) * W.L + 2 * fF * rho * u * u * W.L / (32.17 * D);
+    return { pwf: W.phf + dP / 144, detail: { 'Re': Re, 'Fanning f': fF, 'velocity (ft/s)': u } };
+  };
+  // Poettmann–Carpenter (Eq. 4.8–4.17), solved over the tubing as in Guo's spreadsheet
+  TPR.pc = function (q, W) {
+    var F = oilFluid(W), D = W.d / 12, cs = Math.cos(W.ang * Math.PI / 180);
+    var M = 350.17 * (F.go + F.WOR * W.gw) + F.GOR * 0.0765 * W.gg;
+    var qo = q * (1 - F.fw);
+    function rhoAt(p, tF) {
+      var TR = tF + 460, z = zFactor(p, TR, W.gg);
+      var Rs = Math.min(RsStanding(p, tF, W.api, W.gg), F.GOR), Bo = BoStanding(Rs, tF, W.gg, F.go);
+      var Vm = 5.615 * (Bo + F.WOR * (W.bw || 1)) + (F.GOR - Rs) * (14.7 / p) * (TR / 520) * z;
+      return M / Vm;
+    }
+    var Drv = 1.4737e-5 * M * qo / D;
+    var f = 4 * Math.pow(10, 1.444 - 2.5 * log10(Drv));
+    var kbar = f * qo * qo * M * M / (7.4137e10 * Math.pow(D, 5));
+    var rho1 = rhoAt(W.phf, W.thf);
+    var seg = W.pcSeg || 1, p = W.phf, dh = W.L / seg;
+    for (var s = 0; s < seg; s++) {
+      var r1 = rhoAt(p, tempAt(W, s / seg)), p2 = p + 50;
+      for (var it = 0; it < 100; it++) {
+        var r2 = rhoAt(p2, tempAt(W, (s + 1) / seg)), rb = 0.5 * (r1 + r2);
+        var pn = p + (rb * cs + kbar / rb) * dh / 144;
+        if (Math.abs(pn - p2) < 1e-4) { p2 = pn; break; }
+        p2 = pn;
+      }
+      p = p2;
+    }
+    return { pwf: p, detail: { 'M (lb/stb oil)': M, 'Drv': Drv, 'friction factor': f, 'friction term k̄': kbar, 'ρ at wellhead (lb/ft³)': rho1 } };
+  };
+  // Guo–Ghalambor four-phase model (Eq. 4.18–4.25)
+  TPR.gg = function (q, W) {
+    var F = oilFluid(W), Din = W.d, D = Din / 12, Ain = Math.PI * Din * Din / 4;
+    var cs = Math.cos(W.ang * Math.PI / 180);
+    var qo = q * (1 - F.fw), qw = q * F.fw, qg = Math.max(W.glr * q, 1), qs = W.qs || 0;
+    var Tav = (W.thf + W.tbh) / 2 + 460;
+    var M0 = 350.17 * (F.go + F.WOR * W.gw) + F.GOR * 0.0765 * W.gg;
+    var Drv = 1.4737e-5 * M0 * qo / D;
+    var fM = 16 * Math.pow(10, 1.444 - 2.5 * log10(Drv));
+    var a = (0.0765 * W.gg * qg + 350 * F.go * qo + 350 * W.gw * qw + 62.4 * (W.gs || 2.65) * qs) / (4.07 * Tav * qg);
+    var b = (5.615 * qo + 5.615 * qw + qs) / (4.07 * Tav * qg);
+    var c = 0.00678 * Tav * qg / Ain;
+    var d = (5.615 * qo + 5.615 * qw + qs) / (600 * Ain);
+    var e = fM / (2 * 32.17 * D);
+    var den = cs + d * d * e, Mg = c * d * e / den, N = c * c * e * cs / (den * den), sN = Math.sqrt(N);
+    var rhs = a * (cs + d * d * e) * W.L;
+    function lhs(p) {
+      return 144 * b * (p - W.phf) + (1 - 2 * b * Mg) / 2 * Math.log(((144 * p + Mg) * (144 * p + Mg) + N) / ((144 * W.phf + Mg) * (144 * W.phf + Mg) + N))
+        - (Mg + (b / c) * N - b * Mg * Mg) / sN * (Math.atan((144 * p + Mg) / sN) - Math.atan((144 * W.phf + Mg) / sN));
+    }
+    var pwf = bisect(function (p) { return lhs(p) - rhs; }, W.phf, 50000, 1e-9);
+    return { pwf: pwf, detail: { 'Drv': Drv, 'fM': fM, 'a': a, 'b': b, 'c': c, 'd': d, 'e': e, 'M': Mg, 'N': N } };
+  };
+  // Modified Hagedorn–Brown (Eq. 4.27–4.48)
+  TPR.hb = function (q, W) {
+    var F = oilFluid(W), D = W.d / 12, cs = Math.cos(W.ang * Math.PI / 180), sig = W.sigma || 30, pa = 14.7;
+    var regimes = {};
+    function grad(p, frac) {
+      var tF = tempAt(W, frac), s = insitu(W, F, p, tF, q, D);
+      var lam = s.vsl / Math.max(s.vm, 1e-12);
+      if (s.vsg <= 1e-9) { // all liquid
+        var Re0 = 2.2e-2 * s.mt / (D * s.muL), f0 = fanningChen(Re0, W.eps);
+        return (s.rhoL * cs + f0 * s.mt * s.mt / (7.413e10 * Math.pow(D, 5) * s.rhoL)) / 144;
+      }
+      var LB = Math.max(1.071 - 0.2218 * s.vm * s.vm / D, 0.13);
+      if (s.vsg / s.vm < LB) { // Griffith bubble flow
+        regimes.bubble = 1;
+        var us = 0.8, r = 1 + s.vm / us;
+        var yL = 1 - 0.5 * (r - Math.sqrt(Math.max(r * r - 4 * s.vsg / us, 0)));
+        var rhoB = yL * s.rhoL + (1 - yL) * s.rhoG;
+        var mL = s.vsl * s.A * 86400 * s.rhoL;
+        var ReL = 2.2e-2 * mL / (D * s.muL), fL = fanningChen(ReL, W.eps);
+        return (rhoB * cs + fL * mL * mL / (7.413e10 * Math.pow(D, 5) * s.rhoL * yL * yL)) / 144;
+      }
+      regimes.slug = 1;
+      var k4 = Math.pow(s.rhoL / sig, 0.25);
+      var NvL = 1.938 * s.vsl * k4, NvG = 1.938 * s.vsg * k4;
+      var ND = 120.872 * D * Math.sqrt(s.rhoL / sig);
+      var NL = 0.15726 * s.muL * Math.pow(1 / (s.rhoL * sig * sig * sig), 0.25);
+      var X1 = log10(NL) + 3;
+      var CNL = Math.pow(10, -2.69851 + 0.15841 * X1 - 0.551 * X1 * X1 + 0.54785 * X1 * X1 * X1 - 0.12195 * X1 * X1 * X1 * X1);
+      var X2 = NvL * Math.pow(p, 0.1) * CNL / (Math.pow(NvG, 0.575) * Math.pow(pa, 0.1) * ND);
+      var u = log10(X2) + 6;
+      var ylpsi = -0.10307 + 0.61777 * u - 0.63295 * u * u + 0.29598 * u * u * u - 0.0401 * u * u * u * u;
+      var X3 = NvG * Math.pow(NL, 0.38) / Math.pow(ND, 2.14);
+      var psi = X3 > 0.01 ? 0.91163 - 4.82176 * X3 + 1232.25 * X3 * X3 - 22253.6 * X3 * X3 * X3 + 116174.3 * X3 * X3 * X3 * X3 : 1;
+      var yL2 = clamp(psi * ylpsi, lam, 1);
+      var rho = yL2 * s.rhoL + (1 - yL2) * s.rhoG;
+      var Re = 2.2e-2 * s.mt / (D * Math.pow(s.muL, yL2) * Math.pow(s.muG, 1 - yL2));
+      var fF = fanningChen(Re, W.eps);
+      return (rho * cs + fF * s.mt * s.mt / (7.413e10 * Math.pow(D, 5) * rho)) / 144;
+    }
+    var r = march(W, grad, W.nseg || 40);
+    return { pwf: r.pwf, prof: r.prof, detail: { 'flow regimes met': Object.keys(regimes).join(', ') || 'liquid' } };
+  };
+  // Beggs–Brill (1973) with Palmer correction (multiphase PDF §2.5.1)
+  function beggsBrillGrad(s, p, D, phiDeg, eps, sig) {
+    var lam = s.vsl / Math.max(s.vm, 1e-12), g = 32.174;
+    var phi = phiDeg * Math.PI / 180;
+    if (s.vsg <= 1e-9) {
+      var Re0 = 1488 * s.rhoL * s.vm * D / s.muL, f0 = moody(Re0, eps);
+      return { grad: (s.rhoL * Math.sin(phi) + f0 * s.rhoL * s.vm * s.vm / (2 * g * D)) / 144, pat: 'liquid' };
+    }
+    var NFR = s.vm * s.vm / (g * D), NLV = 1.938 * s.vsl * Math.pow(s.rhoL / sig, 0.25);
+    var L1 = 316 * Math.pow(lam, 0.302), L2 = 0.0009252 * Math.pow(lam, -2.4684), L3 = 0.1 * Math.pow(lam, -1.4516), L4 = 0.5 * Math.pow(lam, -6.738);
+    var pat;
+    if ((lam < 0.01 && NFR < L1) || (lam >= 0.01 && NFR < L2)) pat = 'segregated';
+    else if (lam >= 0.01 && NFR >= L2 && NFR <= L3) pat = 'transition';
+    else if ((lam >= 0.01 && lam < 0.4 && NFR > L3 && NFR <= L1) || (lam >= 0.4 && NFR > L3 && NFR <= L4)) pat = 'intermittent';
+    else pat = 'distributed';
+    var coef = { segregated: [0.98, 0.4846, 0.0868, 0.011, -3.768, 3.539, -1.614], intermittent: [0.845, 0.5351, 0.0173, 2.96, 0.305, -0.4473, 0.0978], distributed: [1.065, 0.5824, 0.0609, 0, 0, 0, 0] };
+    function holdup(pt) {
+      var c = coef[pt];
+      var H0 = Math.max(c[0] * Math.pow(lam, c[1]) / Math.pow(NFR, c[2]), lam);
+      var C = 0;
+      if (pt !== 'distributed') C = Math.max((1 - lam) * Math.log(c[3] * Math.pow(lam, c[4]) * Math.pow(NLV, c[5]) * Math.pow(NFR, c[6])), 0);
+      var s18 = Math.sin(1.8 * phi), psi = 1 + C * (s18 - 0.333 * s18 * s18 * s18);
+      var H = H0 * psi;
+      if (phiDeg > 0) H *= 0.918; // Palmer uphill
+      return clamp(H, lam, 1);
+    }
+    var HL;
+    if (pat === 'transition') { var Aa = (L3 - NFR) / (L3 - L2); HL = Aa * holdup('segregated') + (1 - Aa) * holdup('intermittent'); }
+    else HL = holdup(pat);
+    var rhos = HL * s.rhoL + (1 - HL) * s.rhoG;
+    var rhon = lam * s.rhoL + (1 - lam) * s.rhoG, mun = lam * s.muL + (1 - lam) * s.muG;
+    var Ren = 1488 * rhon * s.vm * D / mun, fn = moody(Ren, eps);
+    var y = lam / (HL * HL), S;
+    if (y > 1 && y < 1.2) S = Math.log(2.2 * y - 1.2);
+    else { var ly = Math.log(y); S = ly / (-0.0523 + 3.182 * ly - 0.8725 * ly * ly + 0.01853 * ly * ly * ly * ly); }
+    var ftp = fn * Math.exp(S);
+    var dpdl = rhos * Math.sin(phi) + ftp * rhon * s.vm * s.vm / (2 * g * D); // psf/ft
+    var Ek = rhos * s.vm * s.vsg / (g * p * 144);
+    return { grad: dpdl / 144 / Math.max(1 - Math.min(Ek, 0.9), 0.1), pat: pat };
+  }
+  TPR.bb = function (q, W) {
+    var F = oilFluid(W), D = W.d / 12, phiDeg = 90 - W.ang, pats = {};
+    var r = march(W, function (p, frac) {
+      var s = insitu(W, F, p, tempAt(W, frac), q, D);
+      var o = beggsBrillGrad(s, p, D, phiDeg, W.eps, W.sigma || 30);
+      pats[o.pat] = 1; return o.grad;
+    }, W.nseg || 40);
+    return { pwf: r.pwf, prof: r.prof, detail: { 'flow patterns met': Object.keys(pats).join(', ') } };
+  };
+
+  /* ---------- gas well TPR ---------- */
+  function gasFM(W) { return W.fmSrc === 'katz' ? (W.d <= 4.277 ? 0.0175 / Math.pow(W.d, 0.224) : 0.01603 / Math.pow(W.d, 0.164)) : nikuradse(W.eps); }
+  // Average temperature and z-factor method (Eq. 4.54–4.55)
+  TPR.avgtz = function (q, W) {
+    var cs = Math.cos(W.ang * Math.PI / 180), Tav = (W.thf + W.tbh) / 2 + 460, fM = gasFM(W);
+    var pwf = W.phf * 1.2, z = 0.9;
+    for (var i = 0; i < 100; i++) {
+      z = zFactor((W.phf + pwf) / 2, Tav, W.gg);
+      var s = 0.0375 * W.gg * W.L * cs / (z * Tav), es = Math.exp(s);
+      var p2 = es * W.phf * W.phf + 6.67e-4 * (es - 1) * fM * q * q * z * z * Tav * Tav / (Math.pow(W.d, 5) * cs);
+      var pn = Math.sqrt(p2);
+      if (Math.abs(pn - pwf) < 1e-6) { pwf = pn; break; }
+      pwf = pn;
+    }
+    return { pwf: pwf, detail: { 'fM': fM, 'z̄': z, 'T̄ (°R)': Tav, 's': 0.0375 * W.gg * W.L * cs / (z * Tav) } };
+  };
+  // Cullender and Smith (Eq. 4.61–4.68)
+  TPR.cs = function (q, W) {
+    var cs = Math.cos(W.ang * Math.PI / 180), fM = gasFM(W), qm = q / 1000;
+    var Thf = W.thf + 460, Twf = W.tbh + 460, Tmf = (Thf + Twf) / 2;
+    function I(p, T) { var z = zFactor(p, T, W.gg), x = p / (z * T); return x / (0.001 * cs * x * x + 0.6666 * fM * qm * qm / Math.pow(W.d, 5)); }
+    var rhs = 18.75 * W.gg * W.L, Ihf = I(W.phf, Thf);
+    var pmf = bisect(function (p) { return (p - W.phf) * (I(p, Tmf) + Ihf) - rhs; }, W.phf, 50000, 1e-10);
+    var Imf = I(pmf, Tmf);
+    var pwf = bisect(function (p) { return (p - pmf) * (I(p, Twf) + Imf) - rhs; }, pmf, 50000, 1e-10);
+    return { pwf: pwf, detail: { 'fM': fM, 'p at mid-depth (psia)': pmf } };
+  };
+  // Gray (1974) correlation for gas wells producing condensate and water (PDF §2.5.5)
+  TPR.gray = function (q, W) {
+    var D = W.d / 12, A = Math.PI * D * D / 4, cs = Math.cos(W.ang * Math.PI / 180), g = 32.174;
+    var go = gammaOil(W.api || 50), qo = (W.cgr || 0) * q / 1000, qw = (W.wgr || 0) * q / 1000; // stb/d
+    var sig = (W.sigma || 30) * 0.0022046; // lbm/s2
+    var r = march(W, function (p, frac) {
+      var tF = tempAt(W, frac), TR = tF + 460, z = zFactor(p, TR, W.gg);
+      var Bg = 0.0283 * z * TR / p, vsg = q * 1000 * Bg / (86400 * A);
+      var vsl = (qo + qw) * 5.615 / (86400 * A), vm = vsl + vsg;
+      var rhoG = gasDensity(p, TR, W.gg, z);
+      var rhoL = (qo + qw) > 0 ? (qo * 62.4 * go + qw * 62.4 * (W.gw || 1.07)) / (qo + qw) : 62.4 * go;
+      var lam = vsl / vm, rhon = lam * rhoL + (1 - lam) * rhoG;
+      var muG = gasVisc(p, TR, W.gg, z), muL = 0.5, mun = lam * muL + (1 - lam) * muG;
+      var HL = lam;
+      if (vsl > 0) {
+        var R = vsl / vsg;
+        var N1 = rhon * rhon * Math.pow(vm, 4) / (g * sig * (rhoL - rhoG));
+        var N2 = g * D * D * (rhoL - rhoG) / sig;
+        var B = 0.0814 * (1 - 0.0554 * Math.log(1 + 730 * R / (R + 1)));
+        var f1 = -2.314 * Math.pow(N1 * (1 + 205 / N2), B);
+        HL = 1 - (1 - lam) * (1 - Math.exp(f1));
+      }
+      var rhos = HL * rhoL + (1 - HL) * rhoG;
+      var k = (W.eps || 0.0006) * D, ke;
+      var kep = 28.5 * sig / (rhon * vm * vm);
+      var Rr = vsg > 0 ? vsl / vsg : 0;
+      ke = Rr >= 0.007 ? kep : k + Rr * (kep - k) / 0.007;
+      ke = Math.max(ke, 2.77e-5);
+      var Re = 1488 * rhon * vm * D / mun, f = moody(Re, Math.min(ke / D, 0.05));
+      return (rhos * cs + f * rhon * vm * vm / (2 * g * D)) / 144;
+    }, W.nseg || 40);
+    return { pwf: r.pwf, prof: r.prof, detail: {} };
+  };
+  // Guo–Ghalambor mist flow for gas wells (Section 4.5)
+  TPR.ggmist = function (q, W) {
+    var go = gammaOil(W.api || 50), qo = (W.cgr || 0) * q / 1000, qw = (W.wgr || 0) * q / 1000, qL = qo + qw;
+    var W2 = {}; for (var k in W) W2[k] = W[k];
+    W2.wc = qL > 0 ? 100 * qw / qL : 0; W2.glr = qL > 0 ? q * 1000 / qL : 1e9;
+    if (qL <= 0) { qo = 1e-6 * q; W2.glr = q * 1000 / qo; W2.wc = 0; }
+    var Din = W.d, D = Din / 12, Ain = Math.PI * Din * Din / 4, cs = Math.cos(W.ang * Math.PI / 180);
+    var qg = q * 1000, qs = W.qs || 0, Tav = (W.thf + W.tbh) / 2 + 460, gw = W.gw || 1.07;
+    var fM = nikuradse(W.eps || 0.0006);
+    var a = (0.0765 * W.gg * qg + 350 * go * qo + 350 * gw * qw + 62.4 * (W.gs || 2.65) * qs) / (4.07 * Tav * qg);
+    var b = (5.615 * qo + 5.615 * qw + qs) / (4.07 * Tav * qg);
+    var c = 0.00678 * Tav * qg / Ain, d = (5.615 * qo + 5.615 * qw + qs) / (600 * Ain), e = fM / (2 * 32.17 * D);
+    var den = cs + d * d * e, Mg = c * d * e / den, N = c * c * e * cs / (den * den), sN = Math.sqrt(N);
+    var rhs = a * (cs + d * d * e) * W.L;
+    function lhs(p) {
+      return 144 * b * (p - W.phf) + (1 - 2 * b * Mg) / 2 * Math.log(((144 * p + Mg) * (144 * p + Mg) + N) / ((144 * W.phf + Mg) * (144 * W.phf + Mg) + N))
+        - (Mg + (b / c) * N - b * Mg * Mg) / sN * (Math.atan((144 * p + Mg) / sN) - Math.atan((144 * W.phf + Mg) / sN));
+    }
+    return { pwf: bisect(function (p) { return lhs(p) - rhs; }, W.phf, 50000, 1e-9), detail: { 'fM': fM } };
+  };
+
+
+  /* ---------- curves & nodal solution ---------- */
+  function iprPwf(ipr, q) {
+    var top = ipr.prPlot || ipr.pr;
+    if (q <= ipr.q(top)) return top;
+    if (q > ipr.q(0)) return NaN;
+    return bisect(function (p) { return ipr.q(p) - q; }, 0, top, 1e-9, 200);
+  }
+  function iprCurve(ipr, n) {
+    var top = ipr.prPlot || ipr.pr, pts = [];
+    for (var i = 0; i <= n; i++) { var p = top * (1 - i / n); pts.push({ q: ipr.q(p), p: p }); }
+    return pts;
+  }
+  function rateGrid(qmax, n) { var a = []; for (var i = 1; i <= n; i++) a.push(qmax * i / n); return a; }
+  // TPR pwf(q) function; returns NaN on failure
+  function tprFn(model, W) {
+    if (model === 'manual') {
+      var pts = (W.pts || []).filter(function (t) { return isFinite(t.q) && isFinite(t.p); }).sort(function (a, b) { return a.q - b.q; });
+      return function (q) {
+        if (pts.length < 2 || q < pts[0].q || q > pts[pts.length - 1].q) return NaN;
+        for (var i = 1; i < pts.length; i++) if (q <= pts[i].q) { var t = (q - pts[i - 1].q) / (pts[i].q - pts[i - 1].q || 1); return pts[i - 1].p + t * (pts[i].p - pts[i - 1].p); }
+        return NaN;
+      };
+    }
+    return function (q) { try { var r = TPR[model](q, W); return r.pwf; } catch (e) { return NaN; } };
+  }
+  // all crossings of IPR and TPR between qlo and qhi
+  function operating(ipr, tf, qhi, n) {
+    n = n || 60;
+    var diff = function (q) { return iprPwf(ipr, q) - tf(q); };
+    var out = [], q0 = qhi / n * 0.25, d0 = diff(q0);
+    for (var i = 1; i <= n; i++) {
+      var q1 = qhi * i / n, d1 = diff(q1);
+      if (isFinite(d0) && isFinite(d1) && d0 * d1 <= 0 && !(d0 === 0 && d1 === 0)) {
+        var qs = bisect(diff, q0, q1, 1e-7, 80);
+        if (isFinite(qs)) out.push({ q: qs, p: tf(qs) });
+      }
+      q0 = q1; d0 = d1;
+    }
+    out.forEach(function (o, k) { o.stable = (k === out.length - 1); });
+    return out;
+  }
+  // rates where TPR gives a target pwf (can be 0, 1 or 2 rates)
+  function tprRatesAt(tf, target, qhi) {
+    var n = 80, out = [], q0 = qhi / n * 0.25, d0 = tf(q0) - target;
+    for (var i = 1; i <= n; i++) {
+      var q1 = qhi * i / n, d1 = tf(q1) - target;
+      if (isFinite(d0) && isFinite(d1) && d0 * d1 <= 0) { var r = bisect(function (q) { return tf(q) - target; }, q0, q1, 1e-7, 80); if (isFinite(r)) out.push(r); }
+      q0 = q1; d0 = d1;
+    }
+    return out;
+  }
+
+  return { iprPwf: iprPwf, iprCurve: iprCurve, rateGrid: rateGrid, tprFn: tprFn, operating: operating, tprRatesAt: tprRatesAt, IPR: IPR, TPR: TPR, zFactor: zFactor, gasVisc: gasVisc, RsStanding: RsStanding, BoStanding: BoStanding, fanningChen: fanningChen, nikuradse: nikuradse, fitCn: fitCn, bisect: bisect, vogelRatio: vogelRatio };
+})();
+
+
+/* ===== Method descriptions, input fields and book examples ===== */
+var META = (function () {
+  var F = {
+    // IPR fields
+    pr: ['Average reservoir pressure, p̄', 'psia'], pb: ['Bubble-point pressure, pb', 'psia'],
+    J: ['Productivity index, J*', 'stb/d/psi'], qmax: ['Maximum rate, qmax (AOF)', 'stb/d'],
+    q1: ['Test rate, q1', 'rate'], pwf1: ['Test flowing pressure, pwf1', 'psia'],
+    q2: ['Second test rate, q2', 'rate'], pwf2: ['Second test pressure, pwf2', 'psia'],
+    k: ['Permeability, k', 'md'], h: ['Pay thickness, h', 'ft'], Bo: ['Oil FVF, Bo', 'rb/stb'], mu: ['Oil viscosity, μo', 'cp'],
+    re: ['Drainage radius, re', 'ft'], rw: ['Wellbore radius, rw', 'ft'], S: ['Skin factor, S', '–'],
+    phi: ['Porosity, φ', 'fraction'], ct: ['Total compressibility, ct', '1/psi'], t: ['Flow time, t', 'hours'],
+    A: ['Drainage area, A', 'acres'], CA: ['Shape factor, CA', '–'],
+    kH: ['Horizontal permeability, kH', 'md'], kv: ['Vertical permeability, kV', 'md'], Lh: ['Horizontal wellbore length, L', 'ft'], reH: ['Drainage radius, reH', 'ft'],
+    FE: ['Flow efficiency, FE', '–'],
+    C: ['Coefficient, C', 'rate/psi²ⁿ'], n: ['Exponent, n', '–'],
+    Jp: ['Present J*', 'stb/d/psi'], pp: ['Present p̄', 'psia'], pf: ['Future p̄', 'psia'],
+    kro_p: ['Present kro', '–'], mu_p: ['Present μo', 'cp'], Bo_p: ['Present Bo', 'rb/stb'],
+    kro_f: ['Future kro', '–'], mu_f: ['Future μo', 'cp'], Bo_f: ['Future Bo', 'rb/stb'],
+    Ji: ["Initial J'i", 'stb/d/psi²'], pi: ['Initial pressure, pi', 'psia'], pe: ['Current static pressure, p̄e', 'psia'],
+    T: ['Reservoir temperature', '°F'], gg: ['Gas specific gravity, γg', 'air = 1'], D: ['Non-Darcy coefficient, D', 'd/Mscf']
+  };
+  var T = {
+    phf: ['Wellhead (tubing head) pressure', 'psia'], L: ['Tubing shoe depth (measured)', 'ft'], ang: ['Inclination from vertical', 'deg'],
+    d: ['Tubing inside diameter', 'in'], eps: ['Relative roughness, ε/D', '–'],
+    thf: ['Wellhead temperature', '°F'], tbh: ['Bottom-hole temperature', '°F'],
+    glr: ['Producing gas–liquid ratio, GLR', 'scf/stb'], wc: ['Water cut', '%'], api: ['Oil gravity', '°API'],
+    gw: ['Water specific gravity', 'water = 1'], gg: ['Gas specific gravity', 'air = 1'],
+    muo: ['Oil viscosity', 'cp'], muw: ['Water viscosity', 'cp'], sigma: ['Interfacial tension, σ', 'dyne/cm'],
+    bw: ['Water FVF, Bw', 'rb/bbl'], qs: ['Sand / solids rate', 'ft³/d'], gs: ['Solids specific gravity', 'water = 1'],
+    cgr: ['Condensate yield', 'stb/MMscf'], wgr: ['Water yield', 'bbl/MMscf'], pcSeg: ['Depth steps (1 = book method)', 'steps']
+  };
+
+  var IPR = {
+    pi: { name: 'Straight-line PI', eq: 'Eq. 3.29 / 6.5', formula: 'q = J (p̄ − pwf)',
+      what: 'A straight line from p̄ down to zero pressure. J is constant because only liquid flows.',
+      when: 'Undersaturated oil when pwf stays above the bubble point. Use it when you have J or one test point.',
+      src: [{ id: 'J', label: 'J known', f: ['pr', 'J'] }, { id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }] },
+    darcy_pss: { name: 'Darcy, pseudo-steady state', eq: 'Eq. 3.8', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) − ¾ + S)]',
+      what: 'Radial flow to a vertical well in a closed circular drainage area, using average reservoir pressure. Below pb the curve bends using Eq. 3.28.',
+      when: 'Most producing wells, once the pressure disturbance has reached all no-flow boundaries.',
+      f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
+    darcy_ss: { name: 'Darcy, steady state', eq: 'Eq. 3.5', formula: 'J = kh / [141.2 Bo μo (ln(re/rw) + S)]',
+      what: 'Radial flow with a constant-pressure outer boundary pe at re.',
+      when: 'Strong water drive, or a well supported by an aquifer or water injection.',
+      f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
+    darcy_tr: { name: 'Darcy, transient', eq: 'Eq. 3.2', formula: 'J = kh / {162.6 Bo μo [log t + log(k/(φ μ ct rw²)) − 3.23 + 0.87S]}',
+      what: 'Infinite-acting flow before the pressure wave reaches any boundary. J falls as time goes on.',
+      when: 'New wells and tight reservoirs early in life. t is the flow time in hours (1 month = 720 h).',
+      f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 'phi', 'ct', 'rw', 'S', 't'] },
+    darcy_ca: { name: 'Darcy, non-circular area', eq: 'Eq. 3.9', formula: 'J = kh / {141.2 Bo μo [½ ln(4A/(γ CA rw²)) + S]}',
+      what: 'Pseudo-steady state for any drainage shape, using the Dietz shape factor CA (γ = 1.78).',
+      when: 'Square, rectangular or off-centre drainage areas. CA = 31.6 for a circle; see Fig. 3.4.',
+      f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 'A', 'CA', 'rw', 'S'] },
+    joshi: { name: 'Horizontal well (Joshi)', eq: 'Eq. 3.11–3.13', formula: 'J = kH h / {141.2 Bμ [ln((a + √(a² − (L/2)²))/(L/2)) + (Iani h/L) ln(Iani h/(rw(Iani+1)))]}',
+      what: 'Steady flow in the horizontal plane and pseudo-steady flow in the vertical plane around a horizontal well.',
+      when: 'Horizontal wells in undersaturated oil. Needs L/2 < 0.9 reH.',
+      f: ['pr', 'kH', 'kv', 'h', 'Lh', 'reH', 'rw', 'Bo', 'mu'] },
+    vogel: { name: "Vogel's equation", eq: 'Eq. 3.19–3.21, 3.32', formula: 'q = qmax [1 − 0.2(pwf/p̄) − 0.8(pwf/p̄)²]',
+      what: 'Empirical curve for solution-gas-drive reservoirs where gas and oil both flow in the reservoir.',
+      when: 'Saturated reservoirs: p̄ at or below the bubble point. Works for water cuts up to about 50%.',
+      src: [{ id: 'qmax', label: 'qmax known', f: ['pr', 'qmax'] }, { id: 'J', label: 'From J*', f: ['pr', 'J'] },
+        { id: 'res', label: 'From reservoir data', f: ['pr', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] }, { id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }] },
+    genvogel: { name: 'Generalized (modified) Vogel', eq: 'Eq. 3.24–3.31', formula: 'q = J*(p̄ − pb) + (J* pb/1.8)[1 − 0.2(pwf/pb) − 0.8(pwf/pb)²]',
+      what: 'Composite IPR: a straight line above the bubble point joined to a Vogel curve below it.',
+      when: 'Partial two-phase reservoirs: p̄ above pb but pwf drops below pb. This is the modified Vogel in most courses.',
+      src: [{ id: 'J', label: 'J* known', f: ['pr', 'pb', 'J'] }, { id: 'res', label: 'From reservoir data', f: ['pr', 'pb', 'k', 'h', 'Bo', 'mu', 're', 'rw', 'S'] },
+        { id: 'test', label: 'From a test point', f: ['pr', 'pb', 'q1', 'pwf1'] }] },
+    standing: { name: "Standing's flow efficiency", eq: 'Standing (1971)', formula: 'q/qmax(FE=1) = 1.8 FE (1 − pwf/p̄) − 0.8 FE² (1 − pwf/p̄)²',
+      what: "Vogel's curve corrected for a damaged (FE < 1) or stimulated (FE > 1) well. FE = ideal drawdown / actual drawdown.",
+      when: 'Saturated reservoirs where skin is not zero. FE can be estimated from skin: FE = (ln(re/rw) − 0.75)/(ln(re/rw) − 0.75 + S).',
+      src: [{ id: 'test', label: 'From a test point', f: ['pr', 'q1', 'pwf1'] }, { id: 'qmax', label: 'qmax(FE=1) known', f: ['pr', 'qmax'] }], fe: true },
+    fetkovich: { name: "Fetkovich's equation", eq: 'Eq. 3.22–3.23, 3.34–3.35', formula: 'q = C (p̄² − pwf²)ⁿ',
+      what: 'Back-pressure form for oil wells with two constants. It follows test data more closely than Vogel.',
+      when: 'Saturated oil wells with a multi-rate (isochronal or flow-after-flow) test. n is between 0.5 and 1.',
+      src: [{ id: 'cn', label: 'C and n known', f: ['pr', 'C', 'n'] }, { id: 'two', label: 'From two tests', f: ['pr', 'q1', 'pwf1', 'q2', 'pwf2'] },
+        { id: 'multi', label: 'Fit a multi-rate test', f: ['pr'], table: 'pts' }] },
+    future_vogel: { name: 'Future IPR, Vogel method', eq: 'Eq. 3.50–3.52', formula: 'J*f = J*p (kro/μoBo)f / (kro/μoBo)p',
+      what: 'Predicts the IPR at a lower future reservoir pressure by scaling J* with relative permeability and fluid properties.',
+      when: 'Planning ahead in a depleting saturated reservoir. The present IPR is drawn dashed for comparison.',
+      f: ['pp', 'Jp', 'kro_p', 'mu_p', 'Bo_p', 'pf', 'kro_f', 'mu_f', 'Bo_f'] },
+    future_fet: { name: 'Future IPR, Fetkovich method', eq: 'Eq. 3.59–3.61', formula: "q = J'i (p̄e/pi)(p̄e² − pwf²)",
+      what: "Assumes kro/(μoBo) falls in proportion to pressure, so J' drops as p̄e/pi.",
+      when: 'Quick future IPRs from an initial test, using only the new shut-in pressure.',
+      f: ['pi', 'Ji', 'pe'] },
+    composite: { name: 'Composite IPR, layered reservoir', eq: 'Eq. 3.45–3.49', formula: 'q = Σ { J*i (pi − pbi) + (J*i pbi/1.8)[1 − 0.2(pwf/pbi) − 0.8(pwf/pbi)²] }',
+      what: 'Adds the IPRs of several layers producing into one wellbore. Negative layer rates mean cross-flow into that layer.',
+      when: 'Commingled zones with different pressures. Give each layer J*, or a test rate and pressure.',
+      f: [], table: 'layers' },
+    manual_ipr: { name: 'Your own IPR points', eq: 'Your data', formula: 'straight lines between your points',
+      what: 'Type or paste pwf and rate pairs, for example from a table you worked by hand or a well test.',
+      when: 'When your course gives IPR points directly or you want to check a hand calculation.',
+      f: [], table: 'ipts' },
+    gas_bp: { name: 'Gas back-pressure equation', eq: 'Eq. 3.23 / 6.1', formula: 'qsc = C (p̄² − pwf²)ⁿ   (Mscf/d)',
+      what: 'Rawlins–Schellhardt back-pressure equation, the standard empirical IPR for gas wells.',
+      when: 'Gas wells with a multi-point (flow-after-flow or isochronal) test. n = 1 for laminar flow, 0.5 for fully turbulent.',
+      src: [{ id: 'cn', label: 'C and n known', f: ['pr', 'C', 'n'] }, { id: 'two', label: 'From two tests', f: ['pr', 'q1', 'pwf1', 'q2', 'pwf2'] },
+        { id: 'multi', label: 'Fit a multi-point test', f: ['pr'], table: 'pts' }] },
+    gas_pss: { name: 'Gas pseudo-steady state', eq: 'Eq. 3.10', formula: 'qsc = kh [m(p̄) − m(pwf)] / {1424 T [ln(re/rw) − ¾ + S + D qsc]}',
+      what: 'Darcy flow of real gas using pseudo-pressure m(p) = ∫2p/(μz)dp, calculated here with Hall–Yarborough z and Lee gas viscosity.',
+      when: 'Gas wells when you know reservoir properties instead of test data. D adds non-Darcy (turbulence) skin.',
+      f: ['pr', 'T', 'gg', 'k', 'h', 're', 'rw', 'S', 'D'] }
+  };
+  var IPR_GROUPS = {
+    oil: [{ g: 'Single-phase oil, pwf above pb', m: ['pi', 'darcy_pss', 'darcy_ss', 'darcy_tr', 'darcy_ca', 'joshi'] },
+      { g: 'Two-phase oil, pwf below pb', m: ['vogel', 'genvogel', 'standing', 'fetkovich'] },
+      { g: 'Future and layered', m: ['future_vogel', 'future_fet', 'composite'] },
+      { g: 'Your data', m: ['manual_ipr'] }],
+    gas: [{ g: 'Gas well', m: ['gas_bp', 'gas_pss'] }, { g: 'Your data', m: ['manual_ipr'] }]
+  };
+
+  var TPRM = {
+    liquid: { name: 'Single-phase liquid', eq: 'Eq. 4.1–4.6', formula: 'Δp = ρΔz + ρΔu²/2gc + 2fF ρu²L/(gc D)',
+      what: 'Mechanical energy balance for liquid only, with Chen friction factor.',
+      when: 'Wellhead pressure above the bubble point, so no free gas in the tubing.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'wc', 'api', 'gw', 'muo', 'muw'] },
+    pc: { name: 'Poettmann–Carpenter', eq: 'Eq. 4.8–4.17', formula: 'Δp = (ρ̄ + k̄/ρ̄) Δh/144,  k̄ = f qo² M² / (7.4137×10¹⁰ D⁵)',
+      what: 'Homogeneous no-slip model. Friction factor from Guo–Ghalambor fit of the Poettmann–Carpenter chart; Rs and Bo from Standing.',
+      when: 'Quick estimates and high-rate wells. Ignores slip, so it is less accurate at low rates. Uses one step over the tubing like the book spreadsheet.',
+      f: ['phf', 'L', 'ang', 'd', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'bw', 'pcSeg'] },
+    gg: { name: 'Guo–Ghalambor', eq: 'Eq. 4.18–4.25', formula: 'closed-form integral of the four-phase (gas–oil–water–sand) no-slip equation',
+      what: 'Integrated no-slip model that handles gas, oil, water and produced sand. Gas rate = GLR × liquid rate.',
+      when: 'Deviated wells and wells producing solids. Easy to use because it needs no step-by-step march.',
+      f: ['phf', 'L', 'ang', 'd', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'qs', 'gs'] },
+    hb: { name: 'Hagedorn–Brown (modified)', eq: 'Eq. 4.26–4.48', formula: '144 dp/dz = ρ̄ + fF Mt² / (7.413×10¹⁰ D⁵ ρ̄),  ρ̄ = yL ρL + (1 − yL) ρG',
+      what: 'Separated-flow correlation with liquid holdup from the three Hagedorn–Brown charts, plus Griffith for bubble flow.',
+      when: 'Vertical oil wells. Guo recommends it as the most accurate general choice. Calculated down the tubing in 40 steps.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw'], solgas: true },
+    bb: { name: 'Beggs–Brill', eq: 'Multiphase notes §2.5.1', formula: 'dp/dL = [ρs g sinθ + ftp ρn vm²/(2D)] / (1 − Ek)',
+      what: 'Flow-pattern-based holdup (segregated, intermittent, distributed, transition) with inclination correction and Palmer factor.',
+      when: 'Deviated and horizontal wells and surface lines. Works for any angle.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw'], solgas: true },
+    avgtz: { name: 'Average T and z method', eq: 'Eq. 4.52–4.58', formula: 'pwf² = eˢ phf² + 6.67×10⁻⁴ (eˢ − 1) fM qsc² z̄² T̄² / (d⁵ cosθ),  s = 0.0375 γg L cosθ / (z̄ T̄)',
+      what: 'Dry gas flow using one average temperature and z-factor for the whole tubing.',
+      when: 'Dry gas wells. Good when temperature and z do not change much with depth.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg'] },
+    cs: { name: 'Cullender–Smith', eq: 'Eq. 4.59–4.68', formula: '∫ I dp = 18.75 γg L,  I = (p/zT) / [0.001 cosθ (p/zT)² + 0.6666 fM q² / d⁵]',
+      what: 'Dry gas flow integrated in two halves, letting z and T change with depth.',
+      when: 'Dry gas wells, especially deep or hot wells. Usually within 1 psi of the average T and z method.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg'] },
+    gray: { name: 'Gray', eq: 'Multiphase notes §2.5.5', formula: 'holdup: HL = 1 − (1 − λL)(1 − exp{−2.314 [N1(1 + 205/N2)]^B})',
+      what: 'Correlation for gas wells producing condensate and water, with an effective roughness from the liquid film.',
+      when: 'Wet gas and condensate wells: velocities under 50 ft/s, tubing under 3½ in, liquids up to about 50 bbl/MMscf.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg', 'cgr', 'wgr', 'api', 'gw', 'sigma'] },
+    ggmist: { name: 'Guo–Ghalambor mist flow', eq: 'Section 4.5', formula: 'four-phase closed form with gas as the main phase',
+      what: 'The Guo–Ghalambor model applied to gas wells carrying liquid droplets (mist) and solids.',
+      when: 'Gas wells producing some condensate, water or sand.',
+      f: ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'gg', 'cgr', 'wgr', 'api', 'gw', 'qs', 'gs'] },
+    manual: { name: 'Your own TPR points', eq: 'Your data', formula: 'straight lines between your points',
+      what: 'Type or paste rate and pwf pairs from gradient curves (Gilbert charts) or a hand calculation.',
+      when: 'When your course reads TPR from pressure-gradient charts.',
+      f: [], table: 'tpts' }
+  };
+  var TPR_LIST = { oil: ['hb', 'bb', 'pc', 'gg', 'liquid', 'manual'], gas: ['avgtz', 'cs', 'gray', 'ggmist', 'manual'] };
+
+  var TUBING = [['1.050 in (0.824)', 0.824], ['1.315 in (1.049)', 1.049], ['1.660 in (1.380)', 1.38], ['1.900 in (1.610)', 1.61],
+    ['2 3/8 in (1.995)', 1.995], ['2 7/8 in, 8.6 lb (2.259)', 2.259], ['2 7/8 in, 6.5 lb (2.441)', 2.441], ['3 1/2 in (2.992)', 2.992], ['4 1/2 in (3.958)', 3.958]];
+
+  var SENS = {
+    oil: [['d', 'Tubing ID (in)', '1.995, 2.441, 2.992'], ['phf', 'Wellhead pressure (psia)', '300, 500, 800'], ['glr', 'GLR (scf/stb)', '300, 600, 1000, 1500'],
+      ['wc', 'Water cut (%)', '0, 25, 50, 75'], ['pr', 'Reservoir pressure p̄ (psia)', '3000, 2600, 2200'], ['S', 'Skin, S (reservoir-data methods)', '-2, 0, 5, 10']],
+    gas: [['d', 'Tubing ID (in)', '1.995, 2.441, 2.992'], ['phf', 'Wellhead pressure (psia)', '400, 800, 1200'], ['pr', 'Reservoir pressure p̄ (psia)', '2000, 1600, 1200'],
+      ['cgr', 'Condensate yield (stb/MMscf)', '0, 20, 50']]
+  };
+
+  var oilW = { phf: 500, L: 5000, ang: 0, d: 1.66, eps: 0.0006, thf: 100, tbh: 150, glr: 1000, wc: 25, api: 30, gw: 1.05, gg: 0.65, muo: 2, muw: 0.6, sigma: 30, bw: 1.2, qs: 0, gs: 2.65, pcSeg: 1, solgas: 'free' };
+  var gasW = { phf: 800, L: 10000, ang: 0, d: 2.259, eps: 0.0006, thf: 150, tbh: 200, gg: 0.71, cgr: 0, wgr: 0, api: 50, gw: 1.07, sigma: 20, qs: 0, gs: 2.65, fmSrc: 'nik' };
+  var resv = { k: 8.2, h: 53, Bo: 1.1, mu: 1.7, re: 2980, rw: 0.328, S: 0 };
+  function o() { var r = {}; for (var i = 0; i < arguments.length; i++) for (var k in arguments[i]) r[k] = arguments[i][k]; return r; }
+
+  var EX = [
+    { id: 'ex62', chk: { op: 1, v: 1127 }, label: 'Ex. 6.2: PI + Poettmann–Carpenter', mode: 'oil', m: 'pi', src: 'J', ipr: { pr: 3000, J: 1 }, tm: ['pc'], tpr: o(oilW, {}), book: '1,127 stb/d at 1,873 psia' },
+    { id: 'ex63', chk: { op: 1, v: 1268 }, label: 'Ex. 6.3: Vogel + Guo–Ghalambor', mode: 'oil', m: 'vogel', src: 'qmax', ipr: { pr: 3000, qmax: 2000 }, tm: ['gg'],
+      tpr: o(oilW, { phf: 300, thf: 100, tbh: 160, d: 1.995, L: 7000, ang: 20, wc: 30, glr: 789, api: 34.97, gw: 1.05, gg: 0.7, qs: 1, gs: 2.65 }),
+      book: '1,268 stb/d at 1,688 psia (book holds gas at 1 MMscf/d; here GLR = 789)' },
+    { id: 'ex64', chk: { op: 1, v: 2200 }, label: 'Ex. 6.4: Generalized Vogel + Hagedorn–Brown', mode: 'oil', m: 'genvogel', src: 'J', ipr: { pr: 5000, pb: 4000, J: 1.5 }, tm: ['hb'],
+      tpr: o(oilW, { phf: 450, thf: 80, tbh: 180, d: 1.995, L: 9850, ang: 0, wc: 10, glr: 500, api: 45, gw: 1.05, gg: 0.7, muo: 2, sigma: 30, bw: 1, solgas: 'free' }),
+      book: 'about 2,200 stb/d at 3,500 psia (read from Fig. 6.2)' },
+    { id: 'ex61', chk: { op: 1, v: 1478 }, label: 'Ex. 6.1: Gas back-pressure + Average T&z', mode: 'gas', m: 'gas_bp', src: 'cn', ipr: { pr: 2000, C: 0.01, n: 0.8 }, tm: ['avgtz', 'cs'], tpr: o(gasW, {}), book: '1,478 Mscf/d at 1,059 psia' },
+    { id: 'ex32', chk: { k: 'qmax', v: 618 }, label: "Ex. 3.2: Vogel from reservoir data", mode: 'oil', m: 'vogel', src: 'res', ipr: o(resv, { pr: 5651, pb: 5651 }), tm: [], tpr: o(oilW, {}), book: 'J* = 0.1968, qmax = 618 stb/d; 413 stb/d at 3,000 psia' },
+    { id: 'ex33', chk: { k: 'qmax', v: 850 }, label: 'Ex. 3.3: Generalized Vogel', mode: 'oil', m: 'genvogel', src: 'res', ipr: o(resv, { pr: 5651, pb: 3000 }), tm: [], tpr: o(oilW, {}), book: 'qb = 522, qv = 328, AOF = 850 stb/d' },
+    { id: 'ex34', chk: { k: 'J*', v: 0.3156 }, label: 'Ex. 3.4: Generalized Vogel, Well B test', mode: 'oil', m: 'genvogel', src: 'test', ipr: { pr: 5000, pb: 3000, q1: 900, pwf1: 2000 }, tm: [], tpr: o(oilW, {}), book: 'J* = 0.3156 stb/d/psi, AOF = 1,157 stb/d' },
+    { id: 'ex35', chk: { k: 'AOF', v: 900 }, label: 'Ex. 3.5: Fetkovich from two tests', mode: 'oil', m: 'fetkovich', src: 'two', ipr: { pr: 3000, q1: 500, pwf1: 2000, q2: 800, pwf2: 1000 }, tm: [], tpr: o(oilW, {}), book: 'n = 1.0, C = 0.0001, AOF = 900 stb/d' },
+    { id: 'ex36', chk: { k: 'Future AOF', v: 750 }, label: 'Ex. 3.6: Future IPR, Vogel', mode: 'oil', m: 'future_vogel', ipr: { pp: 2250, Jp: 1.01, kro_p: 0.815, mu_p: 3.11, Bo_p: 1.173, pf: 1800, kro_f: 0.685, mu_f: 3.59, Bo_f: 1.15 }, tm: [], tpr: o(oilW, {}), book: 'J*f = 0.75, future AOF = 750 stb/d' },
+    { id: 'ex37', chk: { k: 'AOF', v: 844 }, label: 'Ex. 3.7: Future IPR, Fetkovich', mode: 'oil', m: 'future_fet', ipr: { pi: 2000, Ji: 0.0005, pe: 1500 }, tm: [], tpr: o(oilW, {}), book: 'AOF = 844 stb/d at p̄e = 1,500 psia' }
+  ];
+
+  var IPR_DEF = o(resv, { pr: 3000, pb: 2000, J: 1, qmax: 2000, q1: 500, pwf1: 2000, q2: 800, pwf2: 1000, phi: 0.19, ct: 0.0000129, t: 720, A: 640, CA: 31.6,
+    kH: 10, kv: 2, Lh: 2000, reH: 2000, FE: 0.7, feSrc: 'fe', C: 0.0001, n: 1, Jp: 1.01, pp: 2250, pf: 1800, kro_p: 0.815, mu_p: 3.11, Bo_p: 1.173, kro_f: 0.685, mu_f: 3.59, Bo_f: 1.15,
+    Ji: 0.0005, pi: 2000, pe: 1500, T: 200, gg: 0.71, D: 0,
+    pts: [{ pwf: 2500, q: 300 }, { pwf: 2000, q: 500 }, { pwf: 1500, q: 650 }, { pwf: 1000, q: 800 }],
+    ipts: [{ pwf: 3000, q: 0 }, { pwf: 2500, q: 272 }, { pwf: 2000, q: 500 }, { pwf: 1500, q: 685 }, { pwf: 1000, q: 826 }, { pwf: 500, q: 924 }, { pwf: 0, q: 978 }],
+    layers: [{ p: 3030, pb: 26.3, J: '', q: 3200, pwf: 2936 }, { p: 2648, pb: 4.1, J: '', q: 3500, pwf: 2607 }, { p: 2606, pb: 4.1, J: '', q: 3510, pwf: 2571 },
+      { p: 2467, pb: 56.5, J: '', q: 227, pwf: 2422 }, { p: 2302, pb: 31.2, J: '', q: 173, pwf: 2288 }, { p: 2254, pb: 33.8, J: '', q: 122, pwf: 2216 }] });
+  var TPTS_DEF = [{ q: 200, p: 1500 }, { q: 400, p: 1450 }, { q: 600, p: 1480 }, { q: 800, p: 1560 }, { q: 1000, p: 1680 }, { q: 1200, p: 1820 }];
+
+  return { F: F, T: T, IPR: IPR, IPR_GROUPS: IPR_GROUPS, TPRM: TPRM, TPR_LIST: TPR_LIST, TUBING: TUBING, SENS: SENS, EX: EX,
+    oilW: oilW, gasW: gasW, IPR_DEF: IPR_DEF, TPTS_DEF: TPTS_DEF, o: o };
+})();
+
+/* ===== LaTeX for every equation shown in the app ===== */
+var TEX = (function () {
+  var V = function (x, p) { return '\\left[1-0.2\\dfrac{' + x + '}{' + p + '}-0.8\\left(\\dfrac{' + x + '}{' + p + '}\\right)^{2}\\right]'; };
+  var GG = '\\begin{aligned}&144b\\,(p-p_{hf})+\\frac{1-2bM}{2}\\ln\\frac{(144p+M)^2+N}{(144p_{hf}+M)^2+N}\\\\&\\quad-\\frac{M+\\frac{b}{c}N-bM^2}{\\sqrt{N}}\\left[\\tan^{-1}\\frac{144p+M}{\\sqrt{N}}-\\tan^{-1}\\frac{144p_{hf}+M}{\\sqrt{N}}\\right]\\\\&\\quad=a\\,(\\cos\\theta+d^2e)\\,L\\end{aligned}';
+  var m = {
+    pi: 'q = J\\,(\\bar p - p_{wf})',
+    darcy_pss: 'J^{*} = \\dfrac{kh}{141.2\\,B_o\\mu_o\\left(\\ln\\dfrac{r_e}{r_w}-\\dfrac{3}{4}+S\\right)}',
+    darcy_ss: 'J = \\dfrac{kh}{141.2\\,B_o\\mu_o\\left(\\ln\\dfrac{r_e}{r_w}+S\\right)}',
+    darcy_tr: 'J = \\dfrac{kh}{162.6\\,B_o\\mu_o\\left(\\log t+\\log\\dfrac{k}{\\phi\\mu_o c_t r_w^{2}}-3.23+0.87S\\right)}',
+    darcy_ca: 'J = \\dfrac{kh}{141.2\\,B_o\\mu_o\\left(\\dfrac{1}{2}\\ln\\dfrac{4A}{\\gamma C_A r_w^{2}}+S\\right)}',
+    joshi: 'J = \\dfrac{k_H h}{141.2\\,B\\mu\\left[\\ln\\dfrac{a+\\sqrt{a^2-(L/2)^2}}{L/2}+\\dfrac{I_{ani}h}{L}\\ln\\dfrac{I_{ani}h}{r_w(I_{ani}+1)}\\right]},\\quad I_{ani}=\\sqrt{\\dfrac{k_H}{k_V}}',
+    vogel: 'q = q_{max}' + V('p_{wf}', '\\bar p'),
+    genvogel: 'q = J^{*}(\\bar p-p_b)+\\dfrac{J^{*}p_b}{1.8}' + V('p_{wf}', 'p_b'),
+    standing: '\\dfrac{q}{q_{max}^{FE=1}} = 1.8\\,FE\\left(1-\\dfrac{p_{wf}}{\\bar p}\\right)-0.8\\,FE^{2}\\left(1-\\dfrac{p_{wf}}{\\bar p}\\right)^{2}',
+    fetkovich: 'q = C\\left(\\bar p^{2}-p_{wf}^{2}\\right)^{n}',
+    future_vogel: 'J_f^{*} = J_p^{*}\\,\\dfrac{\\left(k_{ro}/\\mu_o B_o\\right)_f}{\\left(k_{ro}/\\mu_o B_o\\right)_p},\\qquad q=\\dfrac{J_f^{*}\\bar p_f}{1.8}' + V('p_{wf}', '\\bar p_f'),
+    future_fet: "q = J_i'\\,\\dfrac{\\bar p_e}{p_i}\\left(\\bar p_e^{2}-p_{wf}^{2}\\right)",
+    composite: 'q = \\sum_{i=1}^{n}\\left\\{J_i^{*}(p_i-p_{bi})+\\dfrac{J_i^{*}p_{bi}}{1.8}' + V('p_{wf}', 'p_{bi}') + '\\right\\}',
+    manual_ipr: '\\text{straight lines between your } (p_{wf},\\,q) \\text{ points}',
+    gas_bp: 'q_{sc} = C\\left(\\bar p^{2}-p_{wf}^{2}\\right)^{n}',
+    gas_pss: 'q_{sc} = \\dfrac{kh\\left[m(\\bar p)-m(p_{wf})\\right]}{1424\\,T\\left(\\ln\\dfrac{r_e}{r_w}-\\dfrac{3}{4}+S+Dq_{sc}\\right)},\\quad m(p)=\\int_0^{p}\\dfrac{2p}{\\mu z}\\,dp',
+    // TPR
+    liquid: '\\Delta P = \\dfrac{g}{g_c}\\rho\\,\\Delta z+\\dfrac{\\rho}{2g_c}\\Delta u^{2}+\\dfrac{2f_F\\rho u^{2}L}{g_c D}',
+    pc: '\\Delta p = \\left(\\bar\\rho+\\dfrac{\\bar k}{\\bar\\rho}\\right)\\dfrac{\\Delta h}{144},\\qquad \\bar k=\\dfrac{f_{2F}\\,q_o^{2}M^{2}}{7.4137\\times10^{10}D^{5}}',
+    gg: GG,
+    ggmist: GG,
+    hb: '144\\dfrac{dp}{dz}=\\bar\\rho+\\dfrac{f_F M_t^{2}}{7.413\\times10^{10}D^{5}\\bar\\rho},\\qquad \\bar\\rho=y_L\\rho_L+(1-y_L)\\rho_G',
+    bb: '\\dfrac{dp}{dL}=\\dfrac{\\rho_s g\\sin\\theta+\\dfrac{f_{tp}\\rho_n v_m^{2}}{2D}}{1-E_k},\\qquad \\rho_s=H_L\\rho_L+(1-H_L)\\rho_g',
+    avgtz: 'p_{wf}^{2}=e^{s}p_{hf}^{2}+\\dfrac{6.67\\times10^{-4}\\,(e^{s}-1)\\,f_M q_{sc}^{2}\\bar z^{2}\\bar T^{2}}{d_i^{5}\\cos\\theta},\\qquad s=\\dfrac{0.0375\\,\\gamma_g L\\cos\\theta}{\\bar z\\bar T}',
+    cs: '\\int_{p_{hf}}^{p_{wf}}\\dfrac{p/(zT)}{0.001\\cos\\theta\\,\\left(\\dfrac{p}{zT}\\right)^{2}+0.6666\\,\\dfrac{f_M q_{msc}^{2}}{d_i^{5}}}\\,dp=18.75\\,\\gamma_g L',
+    gray: 'H_L=1-(1-\\lambda_L)\\left[1-\\exp\\left(-2.314\\left[N_1\\left(1+\\dfrac{205}{N_2}\\right)\\right]^{B}\\right)\\right]',
+    manual: '\\text{straight lines between your } (q,\\,p_{wf}) \\text{ points}'
+  };
+  // extra equation for how the constants are found from the chosen input
+  var s = {
+    'pi:test': 'J=\\dfrac{q_1}{\\bar p-p_{wf1}}',
+    'vogel:J': 'q_{max}=\\dfrac{J^{*}\\bar p}{1.8}',
+    'vogel:res': 'J^{*}=\\dfrac{kh}{141.2B_o\\mu_o\\left(\\ln\\frac{r_e}{r_w}-\\frac34+S\\right)},\\qquad q_{max}=\\dfrac{J^{*}\\bar p}{1.8}',
+    'vogel:test': 'q_{max}=\\dfrac{q_1}{1-0.2\\left(p_{wf1}/\\bar p\\right)-0.8\\left(p_{wf1}/\\bar p\\right)^{2}}',
+    'genvogel:res': 'J^{*}=\\dfrac{kh}{141.2B_o\\mu_o\\left(\\ln\\frac{r_e}{r_w}-\\frac34+S\\right)}',
+    'genvogel:test': 'J^{*}=\\dfrac{q_1}{\\bar p-p_{wf1}}\\;(p_{wf1}\\ge p_b),\\qquad J^{*}=\\dfrac{q_1}{(\\bar p-p_b)+\\frac{p_b}{1.8}\\left[1-0.2\\frac{p_{wf1}}{p_b}-0.8\\left(\\frac{p_{wf1}}{p_b}\\right)^{2}\\right]}\\;(p_{wf1}<p_b)',
+    'standing:skin': 'FE=\\dfrac{\\ln(r_e/r_w)-0.75}{\\ln(r_e/r_w)-0.75+S}',
+    'fetkovich:two': 'n=\\dfrac{\\log(q_1/q_2)}{\\log\\dfrac{\\bar p^{2}-p_{wf1}^{2}}{\\bar p^{2}-p_{wf2}^{2}}},\\qquad C=\\dfrac{q_1}{\\left(\\bar p^{2}-p_{wf1}^{2}\\right)^{n}}',
+    'fetkovich:multi': '\\log q=\\log C+n\\,\\log\\left(\\bar p^{2}-p_{wf}^{2}\\right)\\quad\\text{(least-squares line)}',
+    'composite:': 'J_i^{*}=\\dfrac{q_i}{p_i-p_{wfi}}\\;(p_{wfi}\\ge p_{bi})',
+    'future_fet:': "J_o'=J_i'\\,\\dfrac{\\bar p_e}{p_i}"
+  };
+  s['gas_bp:two'] = s['fetkovich:two']; s['gas_bp:multi'] = s['fetkovich:multi'];
+  function split(x) {
+    var parts = x.split(/,\\q?quad /);
+    return parts.length > 1 ? '\\begin{gathered}' + parts.join('\\\\[4pt]') + '\\end{gathered}' : x;
+  }
+  Object.keys(m).forEach(function (k) { m[k] = split(m[k]); });
+  Object.keys(s).forEach(function (k) { s[k] = split(s[k]); });
+  return { m: m, s: s };
+})();
+
+/* ===== Small canvas line-chart (pwf vs rate) ===== */
+var Plot = (function () {
+  function nice(span, n) {
+    var raw = span / n, mag = Math.pow(10, Math.floor(Math.log(raw) / Math.LN10)), r = raw / mag;
+    var s = r < 1.5 ? 1 : r < 3 ? 2 : r < 7 ? 5 : 10;
+    return s * mag;
+  }
+  function fmt(v) {
+    var a = Math.abs(v);
+    if (a >= 1000) return v.toLocaleString('en-US', { maximumFractionDigits: 0 });
+    if (a >= 10) return String(Math.round(v));
+    return String(Math.round(v * 100) / 100);
+  }
+  // spec: {series:[{name,color,dash,width,pts:[{x,y}],hidden}], marks:[{x,y,color,label,ring}], xLabel,yLabel,title?}
+  function draw(cv, spec, o) {
+    o = o || {};
+    var W = o.w, H = o.h, dpr = o.dpr || 1;
+    cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    var c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    var col = o.colors;
+    c.fillStyle = col.bg; c.fillRect(0, 0, W, H);
+    var small = W < 480;
+    var font = o.font || 'IBM Plex Sans, system-ui, sans-serif', mono = o.mono || 'IBM Plex Mono, ui-monospace, monospace';
+    var top = spec.title ? 50 : 14, left = small ? 54 : 64, right = small ? 22 : 26, bottom = small ? 46 : 52;
+    var pw = W - left - right, ph = H - top - bottom;
+    var xmax = 0, ymax = 0;
+    spec.series.forEach(function (s) { if (s.hidden) return; s.pts.forEach(function (p) { if (isFinite(p.x) && isFinite(p.y)) { xmax = Math.max(xmax, p.x); ymax = Math.max(ymax, p.y); } }); });
+    (spec.marks || []).forEach(function (m) { if (isFinite(m.x)) xmax = Math.max(xmax, m.x); if (isFinite(m.y)) ymax = Math.max(ymax, m.y); });
+    if (spec.xMax) xmax = spec.xMax;
+    if (spec.yMax) ymax = spec.yMax;
+    if (!(xmax > 0)) xmax = 1; if (!(ymax > 0)) ymax = 1;
+    var xs = nice(xmax, small ? 4 : 6), ys = nice(ymax, small ? 5 : 6);
+    var X1 = Math.ceil(xmax * 0.9999 / xs) * xs, Y1 = Math.ceil(ymax * (spec.yMax ? 0.9999 : 1.04) / ys) * ys;
+    var xmin = spec.xMin || 0;
+    if (xmin < 0) xmin = Math.floor(xmin / xs) * xs;
+    function px(x) { return left + (x - xmin) / (X1 - xmin) * pw; }
+    function py(y) { return top + ph - y / Y1 * ph; }
+    // recessive hairline grid, axis lines on the left and bottom only
+    c.lineWidth = 1; c.strokeStyle = col.grid;
+    c.fillStyle = col.muted; c.font = (small ? 11 : 12) + 'px ' + font;
+    c.textAlign = 'center'; c.textBaseline = 'top';
+    for (var gx = xmin; gx <= X1 + 1e-9; gx += xs) { var X = Math.round(px(gx)) + 0.5; if (gx > xmin) { c.beginPath(); c.moveTo(X, top); c.lineTo(X, top + ph); c.stroke(); } c.fillText(fmt(gx), X, top + ph + 8); }
+    c.textAlign = 'right'; c.textBaseline = 'middle';
+    for (var gy = 0; gy <= Y1 + 1e-9; gy += ys) { var Y = Math.round(py(gy)) + 0.5; if (gy > 0) { c.beginPath(); c.moveTo(left, Y); c.lineTo(left + pw, Y); c.stroke(); } c.fillText(fmt(gy), left - 8, Y); }
+    c.strokeStyle = col.axis || col.muted; c.beginPath(); c.moveTo(left + 0.5, top); c.lineTo(left + 0.5, top + ph + 0.5); c.lineTo(left + pw, top + ph + 0.5); c.stroke();
+    // axis titles
+    c.fillStyle = col.muted; c.font = '500 ' + (small ? 12 : 13) + 'px ' + font;
+    c.textAlign = 'center'; c.textBaseline = 'bottom'; c.fillText(spec.xLabel, left + pw / 2, H - 4);
+    c.save(); c.translate(small ? 10 : 13, top + ph / 2); c.rotate(-Math.PI / 2); c.textBaseline = 'middle'; c.fillText(spec.yLabel, 0, 0); c.restore();
+    if (spec.title) { c.textAlign = 'left'; c.textBaseline = 'top'; c.fillStyle = col.ink; c.font = '700 17px ' + (o.display || font); c.fillText(spec.title, left, 8); if (spec.subtitle) { c.font = '13px ' + font; c.fillStyle = col.muted; c.fillText(spec.subtitle, left, 30); } }
+    // series
+    c.save(); c.beginPath(); c.rect(left, top - 4, pw + 4, ph + 4); c.clip();
+    spec.series.forEach(function (s) {
+      if (s.hidden || s.pts.length < 1) return;
+      c.strokeStyle = s.color; c.lineWidth = s.width || 2; c.setLineDash(s.dash || []); c.lineJoin = 'round'; c.lineCap = 'round';
+      c.beginPath(); var pen = false;
+      s.pts.forEach(function (p) { if (!isFinite(p.x) || !isFinite(p.y)) { pen = false; return; } if (!pen) { c.moveTo(px(p.x), py(p.y)); pen = true; } else c.lineTo(px(p.x), py(p.y)); });
+      if (!(s.dots && s.width < 0.1)) c.stroke(); c.setLineDash([]);
+      if (s.dots) s.pts.forEach(function (p) { if (isFinite(p.x) && isFinite(p.y)) { c.beginPath(); c.arc(px(p.x), py(p.y), 4, 0, 7); c.fillStyle = s.color; c.fill(); c.lineWidth = 2; c.strokeStyle = col.bg; c.stroke(); } });
+    });
+    c.restore();
+    // marks: filled dot with a surface ring, label pill in text ink
+    var placed = [];
+    (spec.marks || []).forEach(function (m) {
+      if (!isFinite(m.x) || !isFinite(m.y)) return;
+      var X = px(m.x), Y = py(m.y);
+      if (m.guide) {
+        c.strokeStyle = col.muted; c.globalAlpha = 0.7; c.setLineDash([3, 4]); c.lineWidth = 1;
+        c.beginPath(); c.moveTo(X, Y); c.lineTo(X, top + ph); c.moveTo(X, Y); c.lineTo(left, Y); c.stroke(); c.setLineDash([]); c.globalAlpha = 1;
+      }
+      var r = m.r || 5;
+      c.beginPath(); c.arc(X, Y, r + 2, 0, 7); c.fillStyle = col.bg; c.fill();
+      c.beginPath(); c.arc(X, Y, r, 0, 7); c.fillStyle = m.color; c.fill();
+      if (m.label) {
+        c.font = '600 ' + (small ? 12 : 13) + 'px ' + font;
+        var tw = c.measureText(m.label).width, bw = tw + 16, bh = 26, lx = X + 12, ly = Y - 30;
+        if (lx + bw > left + pw) lx = X - 12 - bw;
+        if (ly < top) ly = Y + 12;
+        for (var tries = 0; tries < 4; tries++) {
+          var hit = placed.some(function (b) { return lx < b[0] + b[2] && lx + bw > b[0] && Math.abs(ly - b[1]) < bh + 2; });
+          if (!hit) break; ly += (tries % 2 ? -1 : 1) * (bh + 4) * (tries + 1);
+        }
+        placed.push([lx, ly, bw]);
+        c.fillStyle = col.bg; c.strokeStyle = col.axis || col.grid; c.lineWidth = 1;
+        c.beginPath(); if (c.roundRect) c.roundRect(lx + 0.5, ly + 0.5, bw, bh, 7); else c.rect(lx + 0.5, ly + 0.5, bw, bh); c.fill(); c.stroke();
+        c.fillStyle = col.ink; c.textAlign = 'left'; c.textBaseline = 'middle'; c.fillText(m.label, lx + 8.5, ly + bh / 2 + 1);
+      }
+    });
+    return { px: px, py: py, left: left, top: top, pw: pw, ph: ph, X1: X1, Y1: Y1, xmin: xmin,
+      toX: function (cx) { return xmin + (cx - left) / pw * (X1 - xmin); } };
+  }
+  function interpY(pts, x) {
+    for (var i = 1; i < pts.length; i++) {
+      var a = pts[i - 1], b = pts[i];
+      if (!isFinite(a.x) || !isFinite(b.x)) continue;
+      if ((x - a.x) * (x - b.x) <= 0 && a.x !== b.x) return a.y + (x - a.x) / (b.x - a.x) * (b.y - a.y);
+    }
+    return NaN;
+  }
+  return { draw: draw, interpY: interpY, fmt: fmt };
+})();
+
+/* ===== App: state, forms, tooltips, compute, render ===== */
+(function () {
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'text') e.textContent = attrs[k];
+      else if (k === 'class') e.className = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+    }
+    (kids || []).forEach(function (c) { if (c) e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c); });
+    return e;
+  }
+  Object.keys(META.IPR).forEach(function (k) { META.IPR[k].id = k; });
+  Object.keys(META.TPRM).forEach(function (k) { META.TPRM[k].id = k; });
+  var mjReady = !!(window.MathJax && window.MathJax.tex2svg);
+  function renderMath(span) {
+    if (!mjReady) return;
+    try { var n = window.MathJax.tex2svg(span.getAttribute('data-tex'), { display: span.classList.contains('dm') }); span.innerHTML = ''; span.appendChild(n); span.classList.add('ok'); fitMath(span); } catch (e) { }
+  }
+  // shrink a wide equation to fit its box (down to 60%), then let it scroll
+  function fitMath(span) {
+    requestAnimationFrame(function () {
+      var box = span.parentElement, svg = span.querySelector('svg');
+      if (!box || !svg || !box.clientWidth) return;
+      span.style.fontSize = '';
+      var w = svg.getBoundingClientRect().width, avail = box.clientWidth - 8;
+      if (w > avail) span.style.fontSize = Math.max(0.6, avail / w) * 100 + '%';
+    });
+  }
+  var fitT; window.addEventListener('resize', function () { clearTimeout(fitT); fitT = setTimeout(function () { $$('.math.ok').forEach(fitMath); }, 120); });
+  function math(tex, plain, display) {
+    var s = el('span', { class: 'math' + (display ? ' dm' : ''), 'data-tex': tex, role: 'img', 'aria-label': plain || 'equation' });
+    s.textContent = plain || '';
+    renderMath(s);
+    return s;
+  }
+  window.__mjReady = function () {
+    mjReady = true;
+    try { if (!document.getElementById('MJX-SVG-styles') && window.MathJax.svgStylesheet) document.head.appendChild(window.MathJax.svgStylesheet()); } catch (e) { }
+    $$('.math[data-tex]').forEach(renderMath);
+  };
+  if (mjReady) window.__mjReady();
+  function clone(x) { return JSON.parse(JSON.stringify(x)); }
+  function num(v) { var n = parseFloat(v); return isFinite(n) ? n : NaN; }
+  function f0(v) { return isFinite(v) ? Math.round(v).toLocaleString('en-US') : '–'; }
+  function fsig(v) {
+    if (!isFinite(v)) return '–';
+    var a = Math.abs(v);
+    if (a === 0) return '0';
+    if (a >= 1e6 || a < 1e-3) { var ex = v.toExponential(3).split('e'), sup = { '-': '⁻', '0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹' }; return ex[0] + ' × 10' + ex[1].replace('+', '').split('').map(function (ch) { return sup[ch] || ch; }).join(''); }
+    if (a >= 100) return v.toLocaleString('en-US', { maximumFractionDigits: 1 });
+    if (a >= 1) return String(Math.round(v * 1000) / 1000);
+    return String(Math.round(v * 1e5) / 1e5);
+  }
+
+  /* ---------- state ---------- */
+  var KEY = 'nodal-plotter-v1';
+  function freshMode(mode) {
+    var ex = mode === 'oil' ? META.EX[0] : META.EX[3];
+    var ipr = META.o(META.IPR_DEF, ex.ipr);
+    var srcs = {}; Object.keys(META.IPR).forEach(function (k) { var s = META.IPR[k].src; if (s) srcs[k] = s[0].id; });
+    srcs[ex.m] = ex.src || srcs[ex.m];
+    var tpts = mode === 'oil' ? clone(META.TPTS_DEF) : [{ q: 300, p: 1020 }, { q: 800, p: 1030 }, { q: 1200, p: 1045 }, { q: 1600, p: 1065 }, { q: 1900, p: 1085 }];
+    if (mode === 'gas') { ipr.ipts = [{ pwf: 2000, q: 0 }, { pwf: 1500, q: 1000 }, { pwf: 1000, q: 1500 }, { pwf: 500, q: 1800 }, { pwf: 0, q: 1913 }]; ipr.pts = [{ pwf: 1800, q: 600 }, { pwf: 1500, q: 1000 }, { pwf: 1000, q: 1450 }]; ipr.C = 0.01; ipr.n = 0.8; }
+    return { m: ex.m, src: srcs, ipr: ipr, tm: ex.tm.slice(), tpr: clone(ex.tpr), tpts: tpts, ex: ex.id };
+  }
+  var state0 = { mode: 'oil', tab: 'ipr', modes: { oil: freshMode('oil'), gas: freshMode('gas') }, sens: { on: false, key: { oil: 'd', gas: 'd' }, vals: {} }, pins: [], tbl: { by: 'rate', n: 11 }, calc: { pwf: '', q: '' }, hidden: {} };
+  var state = state0; try { var saved = JSON.parse(localStorage.getItem(KEY) || 'null'); if (saved && saved.v === 1) { state = saved.s; } } catch (e) { }
+  state.pins = []; state.ui = state.ui || {}; state.ui.ipList = false; if (state.tab === 'res' || !state.tab) state.tab = 'ipr';
+  var saveT;
+  function save() { clearTimeout(saveT); saveT = setTimeout(function () { try { localStorage.setItem(KEY, JSON.stringify({ v: 1, s: state })); } catch (e) { } }, 400); }
+  function cur() { return state.modes[state.mode]; }
+  function rateUnit() { return state.mode === 'oil' ? 'stb/d' : 'Mscf/d'; }
+
+  /* ---------- tooltip ---------- */
+  var tip = $('#tip'), tipFor = null, tipTimer = null;
+  function tipHTML(meta) {
+    var box = el('div');
+    box.appendChild(el('div', { class: 'tip-h' }, [el('strong', { text: meta.name }), el('span', { class: 'tip-eq', text: meta.eq })]));
+    box.appendChild(el('div', { class: 'tip-f' }, [math(TEX.m[meta.id], meta.formula, true)]));
+    box.appendChild(el('p', {}, [el('b', { text: 'What it is: ' }), meta.what]));
+    box.appendChild(el('p', {}, [el('b', { text: 'Use it when: ' }), meta.when]));
+    return box;
+  }
+  function showTip(anchor, meta) {
+    tip.innerHTML = ''; tip.appendChild(tipHTML(meta)); tip.hidden = false; tipFor = anchor;
+    var r = anchor.getBoundingClientRect(), vw = document.documentElement.clientWidth, tw = Math.min(360, vw - 24);
+    tip.style.width = tw + 'px';
+    var x = Math.min(Math.max(12, r.left), vw - tw - 12);
+    var th = tip.offsetHeight, y = r.bottom + 8;
+    if (y + th > window.innerHeight - 8 && r.top - th - 8 > 8) y = r.top - th - 8;
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  }
+  function hideTip() { tip.hidden = true; tipFor = null; clearTimeout(tipTimer); }
+  var finePointer = window.matchMedia && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
+  function attachTip(row, qbtn, meta) {
+    if (finePointer) {
+      row.addEventListener('mouseenter', function () { clearTimeout(tipTimer); tipTimer = setTimeout(function () { showTip(row, meta); }, 280); });
+      row.addEventListener('mouseleave', hideTip);
+    }
+    qbtn.addEventListener('click', function (ev) { ev.stopPropagation(); if (tipFor === row && !tip.hidden && !finePointer) hideTip(); else showTip(row, meta); });
+    qbtn.addEventListener('focus', function () { try { if (!qbtn.matches(':focus-visible')) return; } catch (e) { return; } showTip(row, meta); });
+    qbtn.addEventListener('blur', function () { if (!finePointer) return; hideTip(); });
+  }
+  document.addEventListener('click', function (e) { if (!tip.hidden && !tip.contains(e.target)) hideTip(); });
+  window.addEventListener('scroll', function () { if (!tip.hidden && !finePointer) hideTip(); }, { passive: true });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hideTip(); });
+
+  /* ---------- generic inputs ---------- */
+  function field(key, def, obj, onCh, unitOverride) {
+    var id = 'f-' + (obj === cur().ipr ? 'i-' : 't-') + state.mode + '-' + key;
+    var unit = unitOverride || def[1];
+    if (unit === 'rate') unit = rateUnit();
+    if (key === 'C') unit = rateUnit() + '/psi²ⁿ';
+    var inp = el('input', { type: 'number', step: 'any', inputmode: 'decimal', id: id, value: obj[key] === undefined ? '' : obj[key] });
+    var lab = el('label', { class: 'fld', for: id }, [el('span', { class: 'lab' }, [def[0], el('em', { text: unit })]), inp]);
+    var msg = el('span', { class: 'fmsg', hidden: 'hidden' }); lab.appendChild(msg);
+    function check() {
+      var v = num(inp.value), bad = '';
+      if (inp.value === '' || !isFinite(v)) bad = 'Enter a number';
+      else if (v < 0 && ['S', 'ang'].indexOf(key) < 0) bad = 'Must be zero or more';
+      else if (v === 0 && ['d', 'L', 'rw', 're', 'k', 'h', 'mu', 'Bo', 'n', 'C', 'pr', 'gg', 'api', 'sigma', 'muo', 'J', 'qmax'].indexOf(key) >= 0) bad = 'Must be above zero';
+      lab.classList.toggle('bad', !!bad); inp.setAttribute('aria-invalid', String(!!bad)); msg.textContent = bad; msg.hidden = !bad;
+    }
+    check();
+    inp.addEventListener('input', function () { obj[key] = inp.value === '' ? '' : num(inp.value); check(); dirty(); onCh && onCh(); });
+    return lab;
+  }
+  function seg(options, value, onPick, name) {
+    var wrap = el('div', { class: 'seg', role: 'radiogroup', 'aria-label': name || '' });
+    options.forEach(function (o) {
+      var b = el('button', { type: 'button', role: 'radio', 'aria-checked': String(o[0] === value), class: o[0] === value ? 'on' : '', text: o[1] });
+      b.addEventListener('click', function () { onPick(o[0]); });
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+  function parsePaste(text) {
+    return text.trim().split(/\r?\n/).map(function (line) { return line.trim().split(/\t|;|,(?=\s*-?\d)|\s{2,}|\s(?=-?\d)/).map(function (c) { return c.replace(/,/g, '').trim(); }); })
+      .filter(function (r) { return r.some(function (c) { return isFinite(parseFloat(c)); }); });
+  }
+  // editable grid: cols [{k,label}], rows array (mutated)
+  function grid(cols, rows, onCh, idp) {
+    var wrap = el('div', { class: 'grid-wrap' });
+    function build() {
+      wrap.innerHTML = '';
+      var tb = el('table', { class: 'grid' });
+      var hr = el('tr', {}, [el('th', { class: 'rn', text: '#' })]);
+      cols.forEach(function (c) { hr.appendChild(el('th', { text: c.label })); });
+      hr.appendChild(el('th', { class: 'act' }));
+      tb.appendChild(el('thead', {}, [hr]));
+      var body = el('tbody');
+      rows.forEach(function (r, i) {
+        var tr = el('tr', {}, [el('td', { class: 'rn', text: String(i + 1) })]);
+        cols.forEach(function (c, j) {
+          var inp = el('input', { type: 'text', inputmode: 'decimal', id: idp + '-' + i + '-' + c.k, value: r[c.k] === undefined ? '' : r[c.k], 'aria-label': c.label + ' row ' + (i + 1) });
+          inp.addEventListener('input', function () { r[c.k] = inp.value === '' ? '' : num(inp.value); dirty(); onCh(); });
+          inp.addEventListener('paste', function (ev) {
+            var t = (ev.clipboardData || window.clipboardData).getData('text');
+            var data = parsePaste(t);
+            if (data.length < 1 || (data.length === 1 && data[0].length === 1)) return;
+            ev.preventDefault();
+            data.forEach(function (cells, di) {
+              var ri = i + di; if (!rows[ri]) rows[ri] = {};
+              cells.forEach(function (cv, ci) { var cc = cols[j + ci]; if (cc) rows[ri][cc.k] = num(cv); });
+            });
+            dirty(); build(); onCh();
+          });
+          tr.appendChild(el('td', {}, [inp]));
+        });
+        tr.appendChild(el('td', { class: 'act' }, [el('button', { type: 'button', class: 'icon', 'aria-label': 'Delete row ' + (i + 1), text: '×', onclick: function () { rows.splice(i, 1); dirty(); build(); onCh(); } })]));
+        body.appendChild(tr);
+      });
+      tb.appendChild(body);
+      wrap.appendChild(el('div', { class: 'grid-scroll' }, [tb]));
+      wrap.appendChild(el('div', { class: 'grid-foot' }, [
+        el('button', { type: 'button', class: 'btn sm', text: '+ Add row', onclick: function () { rows.push({}); build(); var last = $('#' + idp + '-' + (rows.length - 1) + '-' + cols[0].k); last && last.focus(); } }),
+        el('button', { type: 'button', class: 'btn sm ghost', text: 'Clear', onclick: function () { rows.splice(0, rows.length, {}, {}); dirty(); build(); onCh(); } }),
+        el('span', { class: 'hint', text: 'Paste columns straight from Excel or Sheets.' })]));
+    }
+    build();
+    return wrap;
+  }
+
+  /* ---------- example tracking ---------- */
+  function dirty() { if (cur().ex) { cur().ex = null; renderBook(); } schedule(); save(); }
+  function renderBook() {
+    var ex = META.EX.filter(function (e) { return e.id === cur().ex; })[0];
+    var b = $('#book');
+    if (ex) { b.hidden = false; b.innerHTML = ''; b.appendChild(el('span', { class: 'bk-l', text: 'Book answer' })); b.appendChild(el('span', { text: ex.book })); }
+    else b.hidden = true;
+    $('#exsel').value = ex ? ex.id : '';
+  }
+
+  /* ---------- IPR panel ---------- */
+  function eqCard(meta, open, onToggle, toggleLabel) {
+    var card = el('div', { class: 'selcard' });
+    card.appendChild(el('div', { class: 'sel-h' }, [el('span', { class: 'sel-n', text: meta.name }), el('span', { class: 'sel-eq', text: meta.eq })]));
+    card.appendChild(el('div', { class: 'eqbox' }, [math(TEX.m[meta.id], meta.formula, true)]));
+    card.appendChild(el('p', { class: 'sel-t' }, [el('b', { text: 'Use it when: ' }), meta.when]));
+    if (onToggle) card.appendChild(el('button', { type: 'button', class: 'btn sm', 'aria-expanded': String(open), text: toggleLabel, onclick: onToggle }));
+    return card;
+  }
+  function renderMethods() {
+    var box = $('#methods'); box.innerHTML = '';
+    state.ui = state.ui || { ipList: window.innerWidth > 920 };
+    var open = state.ui.ipList;
+    box.appendChild(eqCard(META.IPR[cur().m], open, function () { state.ui.ipList = !state.ui.ipList; save(); renderMethods(); }, open ? 'Hide the method list' : 'Change method'));
+    if (!open) return;
+    var list = el('div', { class: 'mlist', role: 'radiogroup', 'aria-label': 'IPR method' });
+    box.appendChild(list);
+    META.IPR_GROUPS[state.mode].forEach(function (g) {
+      list.appendChild(el('div', { class: 'grp', text: g.g }));
+      g.m.forEach(function (id) {
+        var meta = META.IPR[id], on = cur().m === id;
+        var q = el('button', { type: 'button', class: 'q', 'aria-label': 'About ' + meta.name, text: '?' });
+        var row = el('div', { class: 'meth' + (on ? ' on' : '') }, [
+          el('button', { type: 'button', class: 'pick', role: 'radio', 'aria-checked': String(on), onclick: function () { cur().m = id; cur().ex = null; state.ui.ipList = false; hideTip(); renderBook(); renderMethods(); renderIprForm(); schedule(); save(); } }, [
+            el('span', { class: 'dot' }), el('span', { class: 'mn', text: meta.name }), el('span', { class: 'me', text: meta.eq })]), q]);
+        attachTip(row, q, meta);
+        list.appendChild(row);
+      });
+    });
+  }
+  function renderIprForm() {
+    var M = cur(), meta = META.IPR[M.m], box = $('#iprform'); box.innerHTML = '';
+    var fields = meta.f || [], table = meta.table, sid = '';
+    if (meta.src) {
+      var s = M.src[M.m] || meta.src[0].id, so = meta.src.filter(function (x) { return x.id === s; })[0] || meta.src[0];
+      box.appendChild(seg(meta.src.map(function (x) { return [x.id, x.label]; }), so.id, function (v) { M.src[M.m] = v; dirty(); renderIprForm(); }, 'Input source'));
+      fields = so.f; table = so.table || table; sid = so.id;
+    }
+    if (meta.fe) {
+      box.appendChild(seg([['fe', 'FE known'], ['skin', 'FE from skin']], M.ipr.feSrc, function (v) { M.ipr.feSrc = v; dirty(); renderIprForm(); }, 'Flow efficiency'));
+      fields = fields.concat(M.ipr.feSrc === 'skin' ? ['re', 'rw', 'S'] : ['FE']);
+      if (M.ipr.feSrc === 'skin') sid = 'skin';
+    }
+    var stx = TEX.s[M.m + ':' + sid];
+    if (stx) box.appendChild(el('div', { class: 'eqbox sub' }, [el('span', { class: 'eq-cap', text: 'How the constants are found' }), math(stx, '', true)]));
+    var fg = el('div', { class: 'fields' });
+    fields.forEach(function (k) {
+      var def = META.F[k];
+      if (state.mode === 'gas' && k === 'qmax') def = ['AOF', 'rate'];
+      fg.appendChild(field(k, def, M.ipr, null));
+    });
+    box.appendChild(fg);
+    if (table === 'pts') { box.appendChild(el('h4', { text: 'Test points' })); box.appendChild(grid([{ k: 'pwf', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], M.ipr.pts, schedule, 'g-pts-' + state.mode)); }
+    if (table === 'ipts') { box.appendChild(el('h4', { text: 'IPR points' })); box.appendChild(grid([{ k: 'pwf', label: 'pwf (psia)' }, { k: 'q', label: 'q (' + rateUnit() + ')' }], M.ipr.ipts, schedule, 'g-ipts-' + state.mode)); }
+    if (table === 'layers') { box.appendChild(el('h4', { text: 'Layers (give J*, or a test rate and pressure)' })); box.appendChild(grid([{ k: 'p', label: 'p̄ (psia)' }, { k: 'pb', label: 'pb (psia)' }, { k: 'J', label: 'J* (stb/d/psi)' }, { k: 'q', label: 'Test q' }, { k: 'pwf', label: 'Test pwf' }], M.ipr.layers, schedule, 'g-lay')); }
+    box.appendChild(el('div', { id: 'iprinfo', class: 'info' }));
+  }
+
+  /* ---------- TPR panel ---------- */
+  function renderTprList() {
+    var box = $('#tprlist'); box.innerHTML = '';
+    META.TPR_LIST[state.mode].forEach(function (id, i) {
+      var meta = META.TPRM[id], idx = cur().tm.indexOf(id), on = idx >= 0;
+      var q = el('button', { type: 'button', class: 'q', 'aria-label': 'About ' + meta.name, text: '?' });
+      var sw = el('span', { class: 'chk' });
+      if (on) sw.style.background = colorFor(idx);
+      var row = el('div', { class: 'meth multi' + (on ? ' on' : '') }, [
+        el('button', { type: 'button', class: 'pick', role: 'checkbox', 'aria-checked': String(on), onclick: function () {
+          var tm = cur().tm, j = tm.indexOf(id); if (j >= 0) tm.splice(j, 1); else tm.push(id);
+          cur().ex = null; renderBook(); renderTprList(); renderTprForm(); renderCompare(); schedule(); save();
+        } }, [sw, el('span', { class: 'mn', text: meta.name }), el('span', { class: 'me', text: meta.eq })]), q]);
+      attachTip(row, q, meta);
+      box.appendChild(row);
+    });
+    var b = $('#tprcount'); b.textContent = cur().tm.length ? String(cur().tm.length) : ''; b.hidden = !cur().tm.length;
+  }
+  function renderTprForm() {
+    var M = cur(), box = $('#tprform'); box.innerHTML = '';
+    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Tick one or more correlations above to draw the tubing curve. Tick several to compare them on one graph.' })); return; }
+    M.tm.forEach(function (id, i) {
+      var meta = META.TPRM[id], h = el('div', { class: 'sel-h' }, [el('span', { class: 'sw' }), el('span', { class: 'sel-n', text: meta.name }), el('span', { class: 'sel-eq', text: meta.eq })]);
+      h.firstChild.style.background = colorFor(i);
+      box.appendChild(el('div', { class: 'selcard' }, [h, el('div', { class: 'eqbox' }, [math(TEX.m[id], meta.formula, true)])]));
+    });
+    var need = {}; M.tm.forEach(function (id) { META.TPRM[id].f.forEach(function (k) { need[k] = 1; }); });
+    var order = ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'cgr', 'wgr', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw', 'qs', 'gs', 'pcSeg'];
+    var fg = el('div', { class: 'fields' });
+    order.forEach(function (k) {
+      if (!need[k]) return;
+      if (k === 'd') {
+        var sel = el('select', { id: 'tubsel-' + state.mode, 'aria-label': 'Common tubing sizes' }, [el('option', { value: '', text: 'Common sizes…' })].concat(META.TUBING.map(function (t) { return el('option', { value: t[1], text: t[0] }); })));
+        sel.addEventListener('change', function () { if (sel.value) { M.tpr.d = num(sel.value); $('#f-t-' + state.mode + '-d').value = M.tpr.d; sel.value = ''; dirty(); } });
+        var f = field('d', META.T.d, M.tpr, null); f.appendChild(sel); f.classList.add('withsel');
+        fg.appendChild(f); return;
+      }
+      var def = META.T[k];
+      if (k === 'api' && state.mode === 'gas') def = ['Condensate gravity', '°API'];
+      fg.appendChild(field(k, def, M.tpr, null));
+    });
+    box.appendChild(fg);
+    var opts = el('div', { class: 'opts' });
+    if (M.tm.some(function (id) { return META.TPRM[id].solgas; })) {
+      opts.appendChild(el('div', { class: 'optrow' }, [el('span', { class: 'olab', text: 'Gas in the tubing (Hagedorn–Brown, Beggs–Brill)' }),
+        seg([['free', 'All GLR as free gas (book)'], ['standing', 'Subtract solution gas (Standing Rs)']], M.tpr.solgas || 'free', function (v) { M.tpr.solgas = v; dirty(); renderTprForm(); }, 'Solution gas')]));
+    }
+    if (M.tm.some(function (id) { return id === 'avgtz' || id === 'cs'; })) {
+      opts.appendChild(el('div', { class: 'optrow' }, [el('span', { class: 'olab', text: 'Friction factor (dry gas)' }),
+        seg([['nik', 'Nikuradse, Eq. 4.58'], ['katz', 'Katz–Lee, Eq. 4.56']], M.tpr.fmSrc || 'nik', function (v) { M.tpr.fmSrc = v; dirty(); renderTprForm(); }, 'Friction factor')]));
+    }
+    if (opts.childNodes.length) box.appendChild(opts);
+    if (M.tm.indexOf('manual') >= 0) {
+      box.appendChild(el('h4', { text: 'Your TPR points' }));
+      box.appendChild(grid([{ k: 'q', label: 'q (' + rateUnit() + ')' }, { k: 'p', label: 'pwf (psia)' }], M.tpts, schedule, 'g-tpts-' + state.mode));
+    }
+  }
+
+  /* ---------- Compare panel ---------- */
+  function renderCompare() {
+    var box = $('#cmpform'); box.innerHTML = '';
+    var S = state.sens, list = META.SENS[state.mode], key = S.key[state.mode];
+    var sw = el('input', { type: 'checkbox', id: 'sens-on' }); sw.checked = !!S.on;
+    sw.addEventListener('change', function () { S.on = sw.checked; save(); schedule(); });
+    box.appendChild(el('label', { class: 'toggle', for: 'sens-on' }, [sw, el('span', { text: 'Show several curves for different values' })]));
+    var sel = el('select', { id: 'sens-key' }, list.map(function (r) { return el('option', { value: r[0], text: r[1] }); }));
+    sel.value = key;
+    sel.addEventListener('change', function () { S.key[state.mode] = sel.value; renderCompare(); save(); schedule(); });
+    var vk = state.mode + ':' + key;
+    if (S.vals[vk] === undefined) S.vals[vk] = list.filter(function (r) { return r[0] === key; })[0][2];
+    var vals = el('input', { type: 'text', id: 'sens-vals', value: S.vals[vk], inputmode: 'decimal' });
+    vals.addEventListener('input', function () { S.vals[vk] = vals.value; save(); schedule(); });
+    box.appendChild(el('div', { class: 'fields' }, [
+      el('label', { class: 'fld', for: 'sens-key' }, [el('span', { class: 'lab', text: 'Change this input' }), sel]),
+      el('label', { class: 'fld', for: 'sens-vals' }, [el('span', { class: 'lab' }, ['Values', el('em', { text: 'comma separated' })]), vals])]));
+    var prim = cur().tm[0];
+    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses the first ticked correlation: ' + META.TPRM[prim].name + '.' : 'Tick a TPR correlation to see operating points.' }));
+    box.appendChild(el('div', { id: 'senstbl' }));
+  }
+  /* ---------- compute ---------- */
+  function colors() {
+    var cs = getComputedStyle(document.documentElement);
+    function g(n) { return cs.getPropertyValue(n).trim(); }
+    return { bg: g('--panel'), ink: g('--ink'), muted: g('--muted'), grid: g('--grid'), axis: g('--axis'), ipr: g('--ipr'), op: g('--op'), calc: g('--calc'),
+      t: [g('--t1'), g('--t2'), g('--t3'), g('--t4'), g('--t5')], pin: g('--pin') };
+  }
+  function colorFor(i) { var c = colors(); return c.t[i % c.t.length]; }
+  function scenario(ov) {
+    var M = cur(), P = clone(M.ipr); P.src = M.src[M.m];
+    var W = clone(M.tpr); W.pts = M.tpts.map(function (t) { return { q: num(t.q), p: num(t.p) }; });
+    P.pts = (P.pts || []).map(function (t) { return { q: num(t.q), pwf: num(t.pwf) }; });
+    P.ipts = (P.ipts || []).map(function (t) { return { q: num(t.q), pwf: num(t.pwf) }; });
+    if (M.m === 'manual_ipr') P.pts = P.ipts;
+    P.layers = (P.layers || []).map(function (l) { return { p: num(l.p), pb: num(l.pb) || 0, J: num(l.J), q: num(l.q), pwf: num(l.pwf) }; });
+    if (ov) {
+      if (ov.k === 'pr') { if (M.m === 'future_vogel') P.pf = ov.v; else if (M.m === 'future_fet') P.pe = ov.v; else P.pr = ov.v; }
+      else if (ov.k === 'S') P.S = ov.v; else W[ov.k] = ov.v;
+    }
+    return { ipr: E.IPR[M.m](P), W: W };
+  }
+  function validate() {
+    var M = cur(), P = M.ipr, m = M.m, msgs = [];
+    var pr = m === 'future_vogel' ? P.pf : m === 'future_fet' ? P.pe : m === 'composite' || m === 'manual_ipr' ? 1 : P.pr;
+    if (!(pr > 0)) msgs.push('Enter a reservoir pressure above zero.');
+    var s = M.src[m];
+    if ((s === 'test' || s === 'two') && P.pwf1 >= P.pr && m !== 'pi' && m !== 'genvogel') msgs.push('The test pwf must be below p̄.');
+    if (s === 'test' && m === 'pi' && P.pwf1 >= P.pr) msgs.push('The test pwf must be below p̄.');
+    if (m === 'genvogel' && P.pb > P.pr) msgs.push('pb is above p̄, so the reservoir is saturated: use Vogel instead, or the curve uses p̄ as pb.');
+    if (m === 'vogel' && P.pb && P.pb < P.pr && s === 'res') msgs.push('Note: p̄ is above pb. Generalized Vogel fits an undersaturated reservoir better.');
+    return msgs;
+  }
+  var last = null, timer = null;
+  function schedule() { clearTimeout(timer); timer = setTimeout(compute, 140); }
+  function tprPts(tf, qHi, model, W) {
+    if (model === 'manual') return W.pts.filter(function (p) { return isFinite(p.q) && isFinite(p.p); }).sort(function (a, b) { return a.q - b.q; }).map(function (p) { return { x: p.q, y: p.p }; });
+    var pts = [], n = 36;
+    for (var i = 0; i <= n; i++) { var q = qHi * (0.02 + 0.98 * i / n); pts.push({ x: q, y: tf(q) }); }
+    return pts;
+  }
+  function compute() {
+    var M = cur(), C = colors(), errBox = $('#err');
+    var series = [], marks = [], ops = [], warn = validate();
+    var res;
+    try { res = scenario(); } catch (e) { errBox.hidden = false; errBox.textContent = e.message || 'Check the inputs.'; return; }
+    var ipr = res.ipr, aof = ipr.q(0);
+    if (!(aof > 0) || !isFinite(aof)) { errBox.hidden = false; errBox.textContent = 'The IPR gives no flow at zero pressure. Check p̄ and the other inputs.'; return; }
+    errBox.hidden = !warn.length; errBox.textContent = warn.join(' ');
+    var qHi = aof;
+    if (M.tm.indexOf('manual') >= 0) res.W.pts.forEach(function (p) { if (isFinite(p.q)) qHi = Math.max(qHi, p.q); });
+    // IPR info
+    var info = $('#iprinfo');
+    if (info) {
+      info.innerHTML = '';
+      for (var k in ipr.info) info.appendChild(el('div', { class: 'kv' }, [el('span', { text: k.replace('stb/d', rateUnit()) }), el('b', { text: fsig(ipr.info[k]) })]));
+    }
+    var S = state.sens, key = S.key[state.mode], useSens = S.on;
+    var sensVals = [];
+    if (useSens) sensVals = (S.vals[state.mode + ':' + key] || '').split(/[,;\s]+/).map(num).filter(isFinite).slice(0, 6);
+    if (!sensVals.length) useSens = false;
+    var xMin = 0;
+    var sensRows = [];
+    if (!useSens) {
+      var ic = E.iprCurve(ipr, 60).map(function (p) { return { x: p.q, y: p.p }; });
+      ic.forEach(function (p) { xMin = Math.min(xMin, p.x); });
+      series.push({ name: 'IPR: ' + META.IPR[M.m].name, color: C.ipr, width: 2.5, pts: ic, kind: 'ipr', fn: ipr });
+      if (ipr.present) series.push({ name: 'Present IPR (p̄ = ' + f0(ipr.present.pr) + ' psia)', color: C.ipr, dash: [6, 5], width: 1.8, ref: true, pts: E.iprCurve(ipr.present, 50).map(function (p) { return { x: p.q, y: p.p }; }) });
+      if (M.m === 'fetkovich' || M.m === 'gas_bp' || M.m === 'manual_ipr') {
+        var tp = (M.m === 'manual_ipr' ? M.ipr.ipts : (M.src[M.m] === 'multi' ? M.ipr.pts : []));
+        if (tp && tp.length) series.push({ name: M.m === 'manual_ipr' ? 'Your IPR points' : 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: tp.map(function (t) { return { x: num(t.q), y: num(t.pwf) }; }) });
+      }
+      if (M.m === 'fetkovich' && M.src.fetkovich === 'two' || M.m === 'gas_bp' && M.src.gas_bp === 'two') series.push({ name: 'Test points', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }, { x: M.ipr.q2, y: M.ipr.pwf2 }] });
+      if ((M.src[M.m] === 'test') && M.ipr.q1 > 0) series.push({ name: 'Test point', color: C.ipr, dots: true, width: 0.01, ref: true, pts: [{ x: M.ipr.q1, y: M.ipr.pwf1 }] });
+      M.tm.forEach(function (model, i) {
+        var tf = E.tprFn(model, res.W), col = C.t[i % C.t.length];
+        var pts = tprPts(tf, qHi, model, res.W);
+        series.push({ name: 'TPR: ' + META.TPRM[model].name, color: col, pts: pts, kind: 'tpr', model: model, fn: tf, dots: model === 'manual' });
+        var op = E.operating(ipr, tf, qHi, 60);
+        op.forEach(function (o) {
+          ops.push({ q: o.q, p: o.p, stable: o.stable, model: model, color: col });
+          if (o.stable) marks.push({ x: o.q, y: o.p, color: C.op, label: f0(o.q) + ' ' + rateUnit() + ', ' + f0(o.p) + ' psia', guide: true, fill: true, r: 5 });
+        });
+      });
+    } else {
+      var prim = M.tm[0];
+      sensVals.forEach(function (v, i) {
+        var col = C.t[i % C.t.length], r;
+        try { r = scenario({ k: key, v: v }); } catch (e) { return; }
+        var ipr2 = r.ipr, a2 = ipr2.q(0);
+        var ic2 = E.iprCurve(ipr2, 50).map(function (p) { return { x: p.q, y: p.p }; });
+        var iprVaries = key === 'pr' || key === 'S';
+        var lab = (META.SENS[state.mode].filter(function (x) { return x[0] === key; })[0][1]).replace(/ \(.*\)/, '') + ' = ' + v;
+        if (iprVaries || i === 0) series.push({ name: iprVaries ? 'IPR, ' + lab : 'IPR: ' + META.IPR[M.m].name, color: iprVaries ? col : C.ipr, width: iprVaries ? 2.2 : 2.8, dash: iprVaries ? [9, 4] : [], pts: ic2, kind: 'ipr', fn: ipr2 });
+        qHi = Math.max(qHi, a2);
+        var row = { v: v, q: NaN, p: NaN };
+        if (prim) {
+          var tf2 = E.tprFn(prim, r.W);
+          if (!iprVaries || i === 0) series.push({ name: iprVaries ? 'TPR: ' + META.TPRM[prim].name : 'TPR, ' + lab, color: iprVaries ? C.t[0] : col, pts: tprPts(tf2, Math.max(a2, qHi), prim, r.W), kind: 'tpr', model: prim, fn: tf2 });
+          var op2 = E.operating(ipr2, tf2, Math.max(a2, 1), 50);
+          var st = op2.filter(function (o) { return o.stable; })[0];
+          if (st) { row.q = st.q; row.p = st.p; marks.push({ x: st.q, y: st.p, color: col, r: 5.5, fill: true }); ops.push({ q: st.q, p: st.p, stable: true, model: prim, color: col, sens: lab }); }
+        }
+        sensRows.push(row);
+      });
+    }
+    // pinned
+    var pinCols = state.pins.filter(function (p) { return p.mode === state.mode; });
+    pinCols.forEach(function (p, pi) {
+      p.series.forEach(function (s) { series.push({ name: p.label + ' · ' + s.name.replace(/^(IPR|TPR): /, '$1 '), color: C.pin, dash: [5, 4], width: 1.6, pts: s.pts, pinned: true }); });
+      p.ops.forEach(function (o) { marks.push({ x: o.q, y: o.p, color: C.pin, r: 4.5 }); });
+    });
+    series.forEach(function (s) { s.hidden = !!state.hidden[s.name]; });
+    // calculator marks
+    var calc = calcCompute(ipr, series, C);
+    calc.marks.forEach(function (m) { marks.push(m); });
+    last = { series: series, marks: marks, ops: ops, ipr: ipr, xMin: xMin, qHi: qHi, sensRows: sensRows, sensKey: key, useSens: useSens };
+    draw();
+    renderLegend();
+    renderOps();
+    renderCalcOut(calc);
+    renderTable();
+    renderSens();
+  }
+
+  /* ---------- chart ---------- */
+  var cv = $('#plot'), geom = null;
+  function chartSpec() {
+    return { series: last.series, marks: last.marks, xLabel: (state.mode === 'oil' ? 'Liquid rate, q (stb/d)' : 'Gas rate, q (Mscf/d)'), yLabel: 'Flowing bottom-hole pressure, pwf (psia)', xMin: last.xMin < 0 ? last.xMin : 0 };
+  }
+  function draw() {
+    if (!last) return;
+    var box = $('#plotbox'), w = box.clientWidth, wide = window.innerWidth >= 1000;
+    if (!w) return;
+    var h = wide ? Math.max(320, Math.min(540, Math.round(w * 0.62), window.innerHeight - 450)) : Math.max(280, Math.min(480, Math.round(w * 0.86)));
+    cv.style.width = w + 'px'; cv.style.height = h + 'px';
+    geom = Plot.draw(cv, chartSpec(), { w: w, h: h, dpr: window.devicePixelRatio || 1, colors: colors(), font: 'IBM Plex Sans, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'IBM Plex Sans, system-ui, sans-serif' });
+  }
+  function renderLegend() {
+    var lg = $('#legend'); lg.innerHTML = '';
+    var seen = {};
+    last.series.forEach(function (s) {
+      if (seen[s.name]) return; seen[s.name] = 1;
+      var b = el('button', { type: 'button', class: 'lg' + (s.hidden ? ' off' : ''), 'aria-pressed': String(!s.hidden) }, [el('span', { class: 'sw' + (s.dash && s.dash.length ? ' dashed' : '') + (s.dots ? ' dots' : '') }), s.name]);
+      b.firstChild.style.color = s.color;
+      b.addEventListener('click', function () { state.hidden[s.name] = !state.hidden[s.name]; save(); compute(); });
+      lg.appendChild(b);
+    });
+  }
+  // hover readout
+  var hov = $('#hover');
+  function onMove(ev) {
+    if (!geom || !last) return;
+    var r = cv.getBoundingClientRect(), t = ev.touches ? ev.touches[0] : ev, cx = t.clientX - r.left;
+    if (cx < geom.left || cx > geom.left + geom.pw) { hov.hidden = true; return; }
+    var x = geom.toX(cx), lines = [];
+    last.series.forEach(function (s) {
+      if (s.hidden || s.dots && s.width < 0.1) return;
+      var y = Plot.interpY(s.pts, x); if (isFinite(y)) lines.push([s.color, s.name, y]);
+    });
+    hov.innerHTML = '';
+    hov.appendChild(el('div', { class: 'hv-h', text: 'q = ' + f0(x) + ' ' + rateUnit() }));
+    lines.slice(0, 8).forEach(function (l) { var d = el('div', { class: 'hv-r' }, [el('span', { class: 'sw' }), el('span', { class: 'hv-n', text: l[1] }), el('b', { text: f0(l[2]) + ' psia' })]); d.firstChild.style.background = l[0]; hov.appendChild(d); });
+    hov.hidden = false;
+    var bx = $('#plotbox').getBoundingClientRect(), hw = hov.offsetWidth;
+    var left = t.clientX - bx.left + 14; if (left + hw > bx.width - 4) left = t.clientX - bx.left - hw - 14; if (left < 4) left = 4;
+    hov.style.left = left + 'px'; hov.style.top = (geom.top + 6) + 'px';
+    $('#vline').hidden = false; $('#vline').style.left = cx + 'px'; $('#vline').style.top = geom.top + 'px'; $('#vline').style.height = geom.ph + 'px';
+  }
+  function onLeave() { hov.hidden = true; $('#vline').hidden = true; }
+  cv.addEventListener('mousemove', onMove); cv.addEventListener('mouseleave', onLeave);
+  cv.addEventListener('touchstart', onMove, { passive: true }); cv.addEventListener('touchmove', onMove, { passive: true }); cv.addEventListener('touchend', function () { setTimeout(onLeave, 1800); });
+  var rz; window.addEventListener('resize', function () { clearTimeout(rz); rz = setTimeout(draw, 80); });
+  if (window.matchMedia) window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', function () { compute(); });
+  new MutationObserver(function () { compute(); }).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+
+  /* ---------- operating point card ---------- */
+  function renderOps() {
+    var box = $('#ops'), mini = $('#mini-v'), U = rateUnit(), M = cur();
+    box.innerHTML = ''; mini.innerHTML = '';
+    function stat(k, v, u) { return el('div', { class: 'op-v' }, [el('span', { class: 'op-k', text: k }), el('b', { text: v }), el('span', { class: 'op-u', text: u })]); }
+    renderBook(); if (last.useSens) $('#book').hidden = true;
+    if (last.useSens) {
+      var Cc = colors(), lab = META.SENS[state.mode].filter(function (x) { return x[0] === last.sensKey; })[0][1].replace(/ \(.*\)/, '');
+      box.appendChild(el('div', { class: 'op-h', text: 'Operating point for each ' + lab }));
+      last.sensRows.forEach(function (r, i) {
+        var d = el('div', { class: 'cc-r' }, [el('span', { class: 'sw' }), el('span', { class: 'cc-n', text: lab + ' = ' + r.v }), el('b', { text: isFinite(r.q) ? f0(r.q) + ' ' + U + ' at ' + f0(r.p) + ' psia' : 'no natural flow' })]);
+        d.firstChild.style.background = Cc.t[i % Cc.t.length]; box.appendChild(d);
+      });
+      if (!last.sensRows.length) box.appendChild(el('p', { class: 'op-note', text: 'Enter values in the Compare step.' }));
+      mini.textContent = 'Comparing ' + last.sensRows.length + ' values';
+      return;
+    }
+    if (!M.tm.length) {
+      box.appendChild(el('div', { class: 'op-empty' }, [el('p', { class: 'op-note', text: 'Only the IPR is drawn. Pick a tubing correlation to find where the well will flow.' }),
+        el('button', { type: 'button', class: 'btn sm', text: 'Choose a TPR correlation', onclick: function () { setTab('tpr', true); } })]));
+      mini.textContent = 'Pick a TPR correlation';
+      return;
+    }
+    var first = null, compact = M.tm.length > 1;
+    M.tm.forEach(function (model, i) {
+      var st = last.ops.filter(function (o) { return o.model === model && o.stable; })[0];
+      var sw = el('span', { class: 'sw' }); sw.style.background = colorFor(i);
+      var row = el('div', { class: 'op' + (compact ? ' compact' : '') }, [el('span', { class: 'op-h' }, [sw, META.TPRM[model].name])]);
+      if (st) { first = first || st; row.appendChild(el('div', { class: 'op-stats' }, [stat('Rate', f0(st.q), U), stat('Bottom-hole pressure', f0(st.p), 'psia')])); }
+      else row.appendChild(el('div', { class: 'op-none', text: 'No natural flow: the curves do not cross. Try a lower wellhead pressure or another tubing size.' }));
+      box.appendChild(row);
+    });
+    if (first) { mini.appendChild(document.createTextNode(f0(first.q) + ' ')); mini.appendChild(el('small', { text: U + ' at ' })); mini.appendChild(document.createTextNode(f0(first.p) + ' ')); mini.appendChild(el('small', { text: 'psia' })); }
+    else mini.textContent = 'No natural flow';
+  }
+
+  /* ---------- calculator ---------- */
+  function calcCompute(ipr, series, C) {
+    var out = { rows: [], marks: [] }, cp = num(state.calc.pwf), cq = num(state.calc.q);
+    var tprs = series.filter(function (s) { return s.kind === 'tpr' && !s.pinned; });
+    var iprS = series.filter(function (s) { return s.kind === 'ipr'; })[0];
+    if (isFinite(cp)) {
+      var qi = cp <= (ipr.prPlot || ipr.pr) && cp >= 0 ? ipr.q(cp) : NaN;
+      out.rows.push({ head: 'At pwf = ' + f0(cp) + ' psia' });
+      out.rows.push({ name: 'IPR', color: C.ipr, val: isFinite(qi) ? f0(qi) + ' ' + rateUnit() : 'pwf is above p̄', note: '' });
+      if (isFinite(qi)) out.marks.push({ x: qi, y: cp, color: C.calc, r: 5, guide: true });
+      tprs.forEach(function (s) {
+        var hi = Math.max(last ? last.qHi : 0, ipr.q(0)) * 1.6;
+        var rs = s.model === 'manual' ? E.tprRatesAt(s.fn, cp, hi) : E.tprRatesAt(s.fn, cp, hi);
+        var txt = rs.length ? rs.map(function (r) { return f0(r); }).join(' or ') + ' ' + rateUnit() : 'no rate gives this pwf';
+        out.rows.push({ name: s.name.replace('TPR: ', ''), color: s.color, val: txt, note: rs.length > 1 ? 'Two rates: the higher one is on the stable side.' : '' });
+        rs.forEach(function (r) { out.marks.push({ x: r, y: cp, color: C.calc, r: 5, guide: true }); });
+      });
+    }
+    if (isFinite(cq)) {
+      out.rows.push({ head: 'At q = ' + f0(cq) + ' ' + rateUnit() });
+      var pi = E.iprPwf(ipr, cq);
+      out.rows.push({ name: 'IPR', color: C.ipr, val: isFinite(pi) ? f0(pi) + ' psia' : 'above the AOF', note: '' });
+      if (isFinite(pi)) out.marks.push({ x: cq, y: pi, color: C.calc, r: 5, guide: true });
+      tprs.forEach(function (s) {
+        var p = s.fn(cq);
+        out.rows.push({ name: s.name.replace('TPR: ', ''), color: s.color, val: isFinite(p) ? f0(p) + ' psia' : 'outside the data', note: '' });
+        if (isFinite(p)) out.marks.push({ x: cq, y: p, color: C.calc, r: 5, guide: true });
+      });
+    }
+    return out;
+  }
+  function renderCalcOut(calc) {
+    var box = $('#calcout'); box.innerHTML = '';
+    if (!calc.rows.length) { box.appendChild(el('p', { class: 'hint', text: 'Type a pwf to get the rate from each curve, or a rate to get pwf. The points are marked on the graph.' })); return; }
+    calc.rows.forEach(function (r) {
+      if (r.head) { box.appendChild(el('div', { class: 'cc-h', text: r.head })); return; }
+      var d = el('div', { class: 'cc-r' }, [el('span', { class: 'sw' }), el('span', { class: 'cc-n', text: r.name }), el('b', { text: r.val })]);
+      d.firstChild.style.background = r.color; box.appendChild(d);
+      if (r.note) box.appendChild(el('div', { class: 'cc-note', text: r.note }));
+    });
+  }
+  ['pwf', 'q'].forEach(function (k) { var i = $('#calc-' + k); i.value = state.calc[k]; i.addEventListener('input', function () { state.calc[k] = i.value; save(); schedule(); }); });
+
+  /* ---------- data table ---------- */
+  function tableData() {
+    var cols = [], rows = [], n = 11;
+    var iprS = last.series.filter(function (s) { return s.kind === 'ipr'; });
+    var tprS = last.series.filter(function (s) { return s.kind === 'tpr'; });
+    var ipr = last.ipr, U = rateUnit();
+    if (state.tbl.by === 'pwf') {
+      var top = ipr.prPlot || ipr.pr;
+      cols = ['pwf (psia)', 'IPR q (' + U + ')'].concat(tprS.map(function (s) { return s.name.replace('TPR: ', '').replace('TPR, ', '') + ' q (' + U + ')'; }));
+      for (var i = 0; i < n; i++) {
+        var p = top * (1 - i / (n - 1)), r = [p, ipr.q(p)];
+        tprS.forEach(function (s) { var rs = E.tprRatesAt(s.fn, p, last.qHi * 1.6); r.push(rs.length ? rs[rs.length - 1] : NaN); });
+        rows.push(r);
+      }
+    } else {
+      var aof = last.qHi;
+      cols = ['q (' + U + ')', 'IPR pwf (psia)'].concat(tprS.map(function (s) { return s.name.replace('TPR: ', '').replace('TPR, ', '') + ' pwf (psia)'; }));
+      for (var j = 0; j < n; j++) {
+        var q = aof * j / (n - 1), rr = [q, E.iprPwf(ipr, q)];
+        tprS.forEach(function (s) { rr.push(q > 0 ? s.fn(q) : NaN); });
+        rows.push(rr);
+      }
+    }
+    return { cols: cols, rows: rows };
+  }
+  function renderTable() {
+    var d = tableData(), box = $('#tbl'); box.innerHTML = '';
+    var t = el('table', { class: 'data' });
+    t.appendChild(el('thead', {}, [el('tr', {}, d.cols.map(function (c) { return el('th', { text: c }); }))]));
+    var b = el('tbody');
+    d.rows.forEach(function (r) { b.appendChild(el('tr', {}, r.map(function (v) { return el('td', { text: isFinite(v) ? f0(v) : '–' }); }))); });
+    t.appendChild(b); box.appendChild(t);
+  }
+  function tableText(sep) {
+    var d = tableData();
+    return [d.cols.join(sep)].concat(d.rows.map(function (r) { return r.map(function (v) { return isFinite(v) ? Math.round(v * 10) / 10 : ''; }).join(sep); })).join('\n');
+  }
+  function renderSens() {
+    var box = $('#senstbl'); if (!box) return; box.innerHTML = '';
+    if (!last.useSens || !last.sensRows.length) return;
+    var U = rateUnit(), lab = META.SENS[state.mode].filter(function (x) { return x[0] === last.sensKey; })[0][1];
+    var t = el('table', { class: 'data' });
+    t.appendChild(el('thead', {}, [el('tr', {}, [el('th', { text: lab }), el('th', { text: 'q (' + U + ')' }), el('th', { text: 'pwf (psia)' })])]));
+    var b = el('tbody'), C = colors();
+    last.sensRows.forEach(function (r, i) {
+      var sw = el('span', { class: 'sw' }); sw.style.background = C.t[i % C.t.length];
+      b.appendChild(el('tr', {}, [el('td', {}, [sw, String(r.v)]), el('td', { text: isFinite(r.q) ? f0(r.q) : 'no flow' }), el('td', { text: isFinite(r.p) ? f0(r.p) : '–' })]));
+    });
+    t.appendChild(b); box.appendChild(t);
+  }
+  $('#tbl-by').addEventListener('change', function () { state.tbl.by = this.value; save(); renderTable(); });
+
+  /* ---------- export ---------- */
+  var dl = null;
+  if (window.claude && window.claude.use) window.claude.use('downloads').then(function (d) { dl = d; }).catch(function () { });
+  function toast(msg) { var t = $('#toast'); t.textContent = msg; t.hidden = false; clearTimeout(t._t); t._t = setTimeout(function () { t.hidden = true; }, 3200); }
+  function pngBlob(cb) {
+    var c = document.createElement('canvas'), spec = chartSpec(), M = cur();
+    var st = last.ops.filter(function (o) { return o.stable; });
+    spec.title = 'IPR and TPR' + (last.useSens ? ' sensitivity' : '');
+    spec.subtitle = st.length && !last.useSens ? 'Operating point: ' + st.map(function (o) { return f0(o.q) + ' ' + rateUnit() + ' at ' + f0(o.p) + ' psia (' + META.TPRM[o.model].name + ')'; }).join('; ') : META.IPR[M.m].name;
+    var col = colors();
+    var g = Plot.draw(c, spec, { w: 1200, h: 760, dpr: 2, colors: col, font: 'IBM Plex Sans, system-ui, sans-serif', mono: 'IBM Plex Mono, ui-monospace, monospace', display: 'IBM Plex Sans, system-ui, sans-serif' });
+    // legend
+    var x = g.left + 12, y = g.top + 12, ctx = c.getContext('2d');
+    ctx.font = '12px IBM Plex Sans, system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    var items = last.series.filter(function (s) { return !s.hidden; }), seen = {};
+    var lw = 0; items.forEach(function (s) { lw = Math.max(lw, ctx.measureText(s.name).width); });
+    var uniq = items.filter(function (s) { if (seen[s.name]) return false; seen[s.name] = 1; return true; }).slice(0, 12);
+    ctx.fillStyle = col.bg; ctx.globalAlpha = 0.92; ctx.fillRect(g.left + g.pw - lw - 56, y - 6, lw + 46, uniq.length * 18 + 10); ctx.globalAlpha = 1;
+    uniq.forEach(function (s, i) {
+      var lx = g.left + g.pw - lw - 48, ly = y + 4 + i * 18;
+      ctx.strokeStyle = s.color; ctx.lineWidth = 2.5; ctx.setLineDash(s.dash || []); ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 22, ly); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = col.ink; ctx.textAlign = 'left'; ctx.fillText(s.name, lx + 28, ly);
+    });
+    c.toBlob(cb, 'image/png');
+  }
+  function offer(filename, data, kind) {
+    if (!(window.claude && window.claude.use)) {
+      try { var blob = data instanceof Blob ? data : new Blob([data], { type: 'text/csv' }), u = URL.createObjectURL(blob), aa = el('a', { href: u, download: filename }); document.body.appendChild(aa); aa.click(); aa.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 4000); toast('Saved ' + filename); return; } catch (e) { fallback(filename, data, kind); return; }
+    }
+    if (!dl && window.claude && window.claude.use) {
+      window.claude.use('downloads').then(function (d) { dl = d; if (dl) offer(filename, data, kind); else fallback(filename, data, kind); }, function () { fallback(filename, data, kind); });
+      return;
+    }
+    if (dl) {
+      dl.save({ filename: filename, data: data }).then(function () { toast('Saved ' + filename); }).catch(function (e) {
+        if (e && e.code === 'declined') return;
+        fallback(filename, data, kind);
+      });
+    } else fallback(filename, data, kind);
+  }
+  function fallback(filename, data, kind) {
+    var m = $('#modal'), body = $('#modal-body'); body.innerHTML = ''; $('.mhead strong').textContent = 'Save';
+    if (kind === 'png') {
+      var url = URL.createObjectURL(data);
+      body.appendChild(el('p', { text: 'Saving files is not available in this view. Press and hold the image (phone) or right-click it (computer), then choose Save image.' }));
+      body.appendChild(el('img', { src: url, alt: 'IPR and TPR graph' }));
+    } else {
+      body.appendChild(el('p', { text: 'Saving files is not available in this view. Copy the text below and paste it into Excel or a .csv file.' }));
+      var ta = el('textarea', { readonly: 'readonly', rows: '10' }); ta.value = data; body.appendChild(ta);
+    }
+    m.hidden = false;
+  }
+  $('#modal-close').addEventListener('click', function () { $('#modal').hidden = true; });
+  $('#btn-png').addEventListener('click', function () { if (!last) return; pngBlob(function (b) { offer('ipr-tpr-graph.png', b, 'png'); }); });
+  $('#btn-copy').addEventListener('click', function () {
+    var txt = tableText('\t');
+    try { navigator.clipboard.writeText(txt).then(function () { toast('Table copied. Paste it into Excel or Sheets.'); }, function () { fallback('table', txt, 'csv'); }); }
+    catch (e) { fallback('table', txt, 'csv'); }
+  });
+
+
+  /* ---------- tabs, mode, examples ---------- */
+  function setTab(t, jump) {
+    var wide = window.innerWidth >= 1000;
+    if (t === 'res' && wide) t = state.lastLeft || 'ipr';
+    state.tab = t; if (t !== 'res') state.lastLeft = t; save();
+    document.body.setAttribute('data-tab', t);
+    var leftT = t === 'res' ? (state.lastLeft || 'ipr') : t;
+    $$('.step').forEach(function (b) { var on = b.dataset.tab === t; b.classList.toggle('on', on); b.setAttribute('aria-selected', String(on)); });
+    $$('.pane').forEach(function (p) { p.hidden = p.id !== 'pane-' + leftT; });
+    hideTip();
+    if (jump) window.scrollTo(0, 0);
+    requestAnimationFrame(function () { draw(); $$('.math.ok').forEach(fitMath); });
+  }
+  $$('.step').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.tab, true); }); });
+  $$('[data-go]').forEach(function (b) { b.addEventListener('click', function () { setTab(b.dataset.go, true); }); });
+  $('#mini').addEventListener('click', function () { setTab('res', true); });
+  var TH = 'nodal-plotter-theme', theme = 'auto', thBtn = $('#btn-theme');
+  var ICON = {
+    auto: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10" cy="10" r="7"/><path d="M10 3a7 7 0 0 1 0 14z" fill="currentColor"/></svg>',
+    light: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10" cy="10" r="3.5"/><path d="M10 1.8v2M10 16.2v2M1.8 10h2M16.2 10h2M4.2 4.2l1.4 1.4M14.4 14.4l1.4 1.4M4.2 15.8l1.4-1.4M14.4 5.6l1.4-1.4"/></svg>',
+    dark: '<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M16.5 12.2A7 7 0 0 1 7.8 3.5a7 7 0 1 0 8.7 8.7z"/></svg>' };
+  var THNAME = { auto: 'same as device', light: 'light', dark: 'dark' };
+  try { theme = localStorage.getItem(TH) || 'auto'; } catch (e) { }
+  function applyTheme() {
+    if (theme === 'auto') document.documentElement.removeAttribute('data-theme'); else document.documentElement.setAttribute('data-theme', theme);
+    thBtn.innerHTML = ICON[theme]; thBtn.setAttribute('aria-label', 'Theme: ' + THNAME[theme] + '. Tap to change.'); thBtn.title = 'Theme: ' + THNAME[theme];
+  }
+  thBtn.addEventListener('click', function () { theme = theme === 'auto' ? 'light' : theme === 'light' ? 'dark' : 'auto'; try { localStorage.setItem(TH, theme); } catch (e) { } applyTheme(); toast('Theme: ' + THNAME[theme]); });
+  applyTheme();
+  var lastWide = window.innerWidth >= 1000;
+  window.addEventListener('resize', function () { var w = window.innerWidth >= 1000; if (w !== lastWide) { lastWide = w; setTab(state.tab); } });
+  function setMode(m) {
+    state.mode = m; save();
+    $$('#mode button').forEach(function (b) { var on = b.dataset.mode === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); });
+    $('#calc-q-unit').textContent = rateUnit();
+    renderAll();
+  }
+  $$('#mode button').forEach(function (b) { b.addEventListener('click', function () { setMode(b.dataset.mode); }); });
+  var exsel = $('#exsel');
+  META.EX.forEach(function (e) { exsel.appendChild(el('option', { value: e.id, text: e.label })); });
+  exsel.addEventListener('change', function () {
+    var ex = META.EX.filter(function (e) { return e.id === exsel.value; })[0]; if (!ex) return;
+    state.mode = ex.mode;
+    var M = state.modes[ex.mode];
+    M.m = ex.m; if (ex.src) M.src[ex.m] = ex.src;
+    for (var k in ex.ipr) M.ipr[k] = ex.ipr[k];
+    M.tm = ex.tm.slice(); M.tpr = clone(ex.tpr); M.ex = ex.id;
+    state.sens.on = false;
+    setMode(ex.mode);
+    setTab('ipr', true);
+    toast('Loaded ' + ex.label);
+  });
+
+  function renderAll() {
+    renderMethods(); renderIprForm(); renderTprList(); renderTprForm(); renderCompare(); renderBook();
+    $('#tbl-by').value = state.tbl.by;
+    compute();
+  }
+  setMode(state.mode);
+  setTab(state.tab || 'ipr');
+})();
+
+</script>
+<script>
+(function () {
+  var box = document.getElementById('install'), btn = document.getElementById('btn-install'), x = document.getElementById('btn-install-x'), deferred = null;
+  var standalone = (window.matchMedia && matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+  var ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  var KEY = 'nodal-plotter-install-dismissed';
+  function dismissed() { try { return Date.now() - (+localStorage.getItem(KEY) || 0) < 3 * 864e5; } catch (e) { return false; } }
+  function show() { if (!standalone && !dismissed()) box.classList.add('show'); }
+  window.addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); deferred = e; show(); });
+  window.addEventListener('appinstalled', function () { box.classList.remove('show'); deferred = null; });
+  if (ios && !standalone) show();
+  x.addEventListener('click', function () { box.classList.remove('show'); try { localStorage.setItem(KEY, String(Date.now())); } catch (e) { } });
+  btn.addEventListener('click', function () {
+    if (deferred) { deferred.prompt(); deferred.userChoice.then(function () { deferred = null; box.classList.remove('show'); }); return; }
+    var m = document.getElementById('modal'), body = document.getElementById('modal-body');
+    body.innerHTML = '';
+    var d = document.createElement('div'); d.id = 'iosbox';
+    d.innerHTML = ios
+      ? '<p style="margin:0 0 10px">On iPhone or iPad, use Safari:</p><ol><li>Tap the Share button <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13V3M6.5 6.5 10 3l3.5 3.5M5 9H4v8h12V9h-1"/></svg> at the bottom of the screen.</li><li>Scroll down and tap <b>Add to Home Screen</b>.</li><li>Tap <b>Add</b>. Nodal Plotter now opens from its own icon.</li></ol>'
+      : '<p style="margin:0 0 10px">Your browser did not offer an install button yet. In Chrome:</p><ol><li>Tap the menu <b>⋮</b> at the top right.</li><li>Tap <b>Install app</b> or <b>Add to Home screen</b>.</li></ol>';
+    body.appendChild(d);
+    document.querySelector('.mhead strong').textContent = 'Install Nodal Plotter';
+    m.hidden = false;
+  });
+  if ('serviceWorker' in navigator && location.protocol === 'https:') window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () { }); });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3.2.2/es5/tex-svg.js" async></script>
+
+</body>
+</html>
