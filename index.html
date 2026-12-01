@@ -478,6 +478,7 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
 .info .hint { grid-column: 1 / -1; margin: 0; }
 .kv { flex-direction: column; gap: 2px; }
 .kv b { white-space: nowrap; overflow-wrap: normal; }
+#tprpick { border-top: 1px solid var(--line); padding-top: 14px; }
 </style>
 
 <style>
@@ -530,8 +531,9 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
 
     <section class="left">
       <div class="card sec" id="sec-ipr">
-        <div class="sec-h"><h2><span class="num">1</span>Choose the IPR formula</h2></div>
+        <div class="sec-h"><h2><span class="num">1</span>Choose the formulas</h2></div>
         <div id="methods" class="stack"></div>
+        <div id="tprpick" class="stack" aria-label="TPR formula"></div>
         <select id="exsel" aria-label="Load a book example"><option value="">Or load a book example…</option></select>
       </div>
 
@@ -546,8 +548,7 @@ body { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 90px); }
       </div>
 
       <div class="card sec" id="sec-tpr">
-        <div class="sec-h"><h2><span class="num">4</span>Choose the TPR formula</h2><span class="tag">tubing curve; it crosses the IPR at the operating point</span></div>
-        <div id="tprpick" class="stack" aria-label="TPR formula"></div>
+        <div class="sec-h"><h2><span class="num">4</span>Tubing data</h2><span class="tag">inputs for the TPR formula chosen in step 1</span></div>
         <div id="tprform" class="stack"></div>
       </div>
 
@@ -1739,7 +1740,7 @@ var Plot = (function () {
     META.IPR_GROUPS[state.mode].forEach(function (g) { var og = el('optgroup', { label: g.g }); g.m.forEach(function (id) { og.appendChild(el('option', { value: id, text: META.IPR[id].name })); }); sel.appendChild(og); });
     sel.value = cur().m;
     sel.addEventListener('change', function () { cur().m = sel.value; cur().ex = null; renderBook(); renderMethods(); renderIprForm(); schedule(); save(); });
-    box.appendChild(el('label', { class: 'fld', for: 'ipr-sel' }, [el('span', { class: 'lab', text: 'Method' }), sel]));
+    box.appendChild(el('label', { class: 'fld', for: 'ipr-sel' }, [el('span', { class: 'lab', text: 'IPR method (inflow)' }), sel]));
     var meta = META.IPR[cur().m];
     box.appendChild(el('div', { class: 'eqbox' }, [math(TEX.m[meta.id], meta.formula, true)]));
     box.appendChild(el('details', { class: 'about' }, [el('summary', { text: 'What is it and when to use it' }), el('p', {}, [el('b', { text: 'What it is: ' }), meta.what]), el('p', {}, [el('b', { text: 'Use it when: ' }), meta.when])]));
@@ -1833,7 +1834,7 @@ var Plot = (function () {
     var sel = el('select', { id: 'tpr-sel' }, [el('option', { value: '', text: 'None (IPR only)' })].concat(META.TPR_LIST[state.mode].map(function (k) { return el('option', { value: k, text: META.TPRM[k].name }); })));
     sel.value = id;
     sel.addEventListener('change', function () { M.tm = sel.value ? [sel.value] : []; M.ex = null; renderBook(); renderTprList(); renderTprForm(); renderCompare(); schedule(); save(); });
-    box.appendChild(el('label', { class: 'fld', for: 'tpr-sel' }, [el('span', { class: 'lab', text: 'Method' }), sel]));
+    box.appendChild(el('label', { class: 'fld', for: 'tpr-sel' }, [el('span', { class: 'lab', text: 'TPR method (tubing)' }), sel]));
     if (!id) return;
     var meta = META.TPRM[id];
     box.appendChild(el('div', { class: 'eqbox' }, [math(TEX.m[id], meta.formula, true)]));
@@ -1841,7 +1842,7 @@ var Plot = (function () {
   }
   function renderTprForm() {
     var M = cur(), box = $('#tprform'); box.innerHTML = '';
-    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Pick a TPR formula to draw the tubing curve and find the operating point.' })); return; }
+    if (!M.tm.length) { box.appendChild(el('p', { class: 'empty', text: 'Pick a TPR method in step 1 to draw the tubing curve and find the operating point.' })); return; }
     var need = {}; M.tm.forEach(function (id) { META.TPRM[id].f.forEach(function (k) { need[k] = 1; }); });
     var order = ['phf', 'L', 'ang', 'd', 'eps', 'thf', 'tbh', 'glr', 'wc', 'cgr', 'wgr', 'api', 'gw', 'gg', 'muo', 'muw', 'sigma', 'bw', 'qs', 'gs', 'pcSeg'];
     var fg = el('div', { class: 'fields' }), fgMore = el('div', { class: 'fields' }), ESS = META.TPRM[M.tm[0]].ess || ['phf', 'L', 'd', 'glr', 'wc', 'api', 'gg'];
@@ -1888,7 +1889,7 @@ var Plot = (function () {
       el('label', { class: 'fld', for: 'sens-vals' }, [el('span', { class: 'lab' }, ['Values', el('em', { text: 'comma separated' })]), vals])]));
     var prim = tms(cur())[0];
     box.appendChild(el('p', { class: 'hint', text: 'While this section is open, the graph draws one curve for each value. Close it to go back to a single curve.' }));
-    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses ' + (prim === 'manual' ? 'your pwf and q points' : META.TPRM[prim].name) + ' for the tubing.' : 'Pick a TPR formula in step 4 to see operating points.' }));
+    box.appendChild(el('p', { class: 'hint', text: prim ? 'Uses ' + (prim === 'manual' ? 'your pwf and q points' : META.TPRM[prim].name) + ' for the tubing.' : 'Pick a TPR method in step 1 to see operating points.' }));
     box.appendChild(el('div', { id: 'senstbl' }));
   }
   /* ---------- compute ---------- */
@@ -2339,7 +2340,7 @@ var Plot = (function () {
 
   /* ---------- tabs, mode, examples ---------- */
   function setTab(t, jump) {
-    var target = { ipr: '#sec-ipr', pi: '#sec-pi', pts: '#sec-pts', tpr: '#sec-tpr', cmp: '#cmp-details', res: '#pane-res' }[t];
+    var target = { ipr: '#sec-ipr', pi: '#sec-pi', pts: '#sec-pts', tpr: '#tprpick', cmp: '#cmp-details', res: '#pane-res' }[t];
     if (t === 'cmp') { $('#cmp-details').open = true; }
     if (jump && target) { var e = $(target); if (t === 'ipr' || t === 'res') window.scrollTo({ top: 0, behavior: 'smooth' }); else e.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   }
