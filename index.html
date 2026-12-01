@@ -1405,6 +1405,8 @@ var TEX = (function () {
     'vogel:J': 'q_{max}=\\dfrac{J^{*}\\bar p}{1.8}',
     'vogel:res': 'J^{*}=\\dfrac{kh}{141.2B_o\\mu_o\\left(\\ln\\frac{r_e}{r_w}-\\frac34+S\\right)},\\qquad q_{max}=\\dfrac{J^{*}\\bar p}{1.8}',
     'vogel:test': 'q_{max}=\\dfrac{q_1}{1-0.2\\left(p_{wf1}/\\bar p\\right)-0.8\\left(p_{wf1}/\\bar p\\right)^{2}}',
+    'genvogel:above': 'J=\\dfrac{q}{\\bar p-p_{wf}}',
+    'genvogel:below': 'J^{*}=\\dfrac{q_1}{(\\bar p-p_b)+\\frac{p_b}{1.8}\\left[1-0.2\\frac{p_{wf1}}{p_b}-0.8\\left(\\frac{p_{wf1}}{p_b}\\right)^{2}\\right]}',
     'genvogel:res': 'J^{*}=\\dfrac{kh}{141.2B_o\\mu_o\\left(\\ln\\frac{r_e}{r_w}-\\frac34+S\\right)}',
     'genvogel:test': 'J^{*}=\\dfrac{q_1}{\\bar p-p_{wf1}}\\;(p_{wf1}\\ge p_b),\\qquad J^{*}=\\dfrac{q_1}{(\\bar p-p_b)+\\frac{p_b}{1.8}\\left[1-0.2\\frac{p_{wf1}}{p_b}-0.8\\left(\\frac{p_{wf1}}{p_b}\\right)^{2}\\right]}\\;(p_{wf1}<p_b)',
     'standing:skin': 'FE=\\dfrac{\\ln(r_e/r_w)-0.75}{\\ln(r_e/r_w)-0.75+S}',
@@ -1745,6 +1747,18 @@ var Plot = (function () {
     box.appendChild(el('div', { class: 'eqbox' }, [math(TEX.m[meta.id], meta.formula, true)]));
     box.appendChild(el('details', { class: 'about' }, [el('summary', { text: 'What is it and when to use it' }), el('p', {}, [el('b', { text: 'What it is: ' }), meta.what]), el('p', {}, [el('b', { text: 'Use it when: ' }), meta.when])]));
   }
+  var lastJCase = null;
+  // Productivity index from a well test: J = q/(p̄ − pwf) when the test pwf is at or above pb
+  function updateJEq() {
+    var box = document.getElementById('jeq'); if (!box) return;
+    var P = cur().ipr, pb = num(P.pb), pw = num(P.pwf1);
+    var below = isFinite(pb) && isFinite(pw) && pw < pb, c = below ? 'below' : 'above';
+    if (c === lastJCase && box.childNodes.length) return; lastJCase = c;
+    box.innerHTML = '';
+    box.appendChild(el('span', { class: 'eq-cap', text: below ? 'Productivity index, test pwf below pb' : 'Productivity index above pb (test pwf ≥ pb)' }));
+    box.appendChild(math(TEX.s['genvogel:' + c], below ? '' : 'J = q / (p̄ − pwf)', true));
+    if (below) box.appendChild(el('p', { class: 'hint', text: 'Your test pwf is below pb, so the straight-line J = q/(p̄ − pwf) does not apply and this form is used.' }));
+  }
   function renderIprForm() {
     var M = cur(), meta = META.IPR[M.m], box = $('#iprform'); box.innerHTML = '';
     var fields = meta.f || [], table = meta.table, sid = '';
@@ -1759,7 +1773,8 @@ var Plot = (function () {
       if (M.ipr.feSrc === 'skin') sid = 'skin';
     }
     var stx = TEX.s[M.m + ':' + sid];
-    if (stx) box.appendChild(el('div', { class: 'eqbox sub' }, [el('span', { class: 'eq-cap', text: 'How the constants are found' }), math(stx, '', true)]));
+    if (M.m === 'genvogel' && sid === 'test') { lastJCase = null; box.appendChild(el('div', { class: 'eqbox sub', id: 'jeq' })); updateJEq(); }
+    else if (stx) box.appendChild(el('div', { class: 'eqbox sub' }, [el('span', { class: 'eq-cap', text: 'How the constants are found' }), math(stx, '', true)]));
     var fg = el('div', { class: 'fields' });
     var twoWells = sid === 'test' && ['pi', 'vogel', 'genvogel'].indexOf(M.m) >= 0;
     fields.forEach(function (k) {
@@ -1964,6 +1979,7 @@ var Plot = (function () {
     ptsOk(M).forEach(function (p) { qHi = Math.max(qHi, num(p.q)); });
     if (0) res.W.pts.forEach(function (p) { if (isFinite(p.q)) qHi = Math.max(qHi, p.q); });
     // IPR info
+    updateJEq();
     var info = $('#iprinfo');
     if (info) {
       info.innerHTML = '';
